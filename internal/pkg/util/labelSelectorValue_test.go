@@ -59,6 +59,24 @@ func TestLabelSelectorValue_Matches(t *testing.T) {
 		{name: "equality does not match", selector: "foo=bar", labels: map[string]string{"foo": "baz"}, want: false},
 		{name: "inequality matches missing label", selector: "foo!=bar", labels: nil, want: true},
 		{name: "inequality does not match", selector: "foo!=bar", labels: map[string]string{"foo": "bar"}, want: false},
+		{
+			name:     "set based matches",
+			selector: "kubernetes.io/metadata.name in (kube-system,monitoring)",
+			labels:   map[string]string{"kubernetes.io/metadata.name": "monitoring"},
+			want:     true,
+		},
+		{
+			name:     "set based does not match",
+			selector: "kubernetes.io/metadata.name in (kube-system,monitoring)",
+			labels:   map[string]string{"kubernetes.io/metadata.name": "team-a"},
+			want:     false,
+		},
+		{
+			name:     "set based does not match missing label",
+			selector: "kubernetes.io/metadata.name in (kube-system,monitoring)",
+			labels:   map[string]string{},
+			want:     false,
+		},
 	}
 
 	for _, test := range tests {
