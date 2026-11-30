@@ -5,6 +5,12 @@ metadata:
   namespace: {{ .Release.Namespace }}
 data:
   EXCLUDE_NAMESPACES: '{{ join "," (coalesce .Values.excludedNamespaces (list .Release.Namespace "kube-system")) }}'
+  {{- with .Values.workloadScope.disabledNamespaces }}
+  DISABLE_WORKLOAD_SCOPE_NAMESPACES: {{ join "," . | quote }}
+  {{- end }}
+  {{- with .Values.workloadScope.disabledNamespacesSelector }}
+  DISABLE_WORKLOAD_SCOPE_NAMESPACE_SELECTOR: {{ . | quote }}
+  {{- end }}
   {{- if .Values.configMap.extraConfig }}
   {{- tpl .Values.configMap.extraConfig . | nindent 2 }}
   {{- end }}
