@@ -13,12 +13,13 @@ keywords: [workloadScope, workload scope, annotations, namespace selector]
 The `workloadScope` value of the chart
 
 - `disabledNamespaces` is a list of regex patterns matched against namespace names.
-  It sets [`--disable-workload-scope-for-namespaces`](ref:docs-runtime-configuration#disable-workload-scope-for-namespaces)
+  It sets [`DISABLE_WORKLOAD_SCOPE_NAMESPACES`](ref:docs-runtime-configuration#disable-workload-scope-for-namespaces)
 - `disabledNamespacesSelector` is a label selector matched against namespace labels.
-  It sets [`--disable-workload-scope-for-namespaces-selector`](ref:docs-runtime-configuration#disable-workload-scope-for-namespaces-selector)
+  It sets [`DISABLE_WORKLOAD_SCOPE_NAMESPACE_SELECTOR`](ref:docs-runtime-configuration#disable-workload-scope-for-namespaces-selector)
 
 The [Workload Scope](ref:docs-workload-scope#disabling-the-workload-scope) is disabled in a namespace if either one of them matches.
-Both values are set on the GoKubeDownscaler and on the webhook controller.
+Both values are written as environment variables to the [ConfigMap](ref:docs-helm-config-map),
+which is used by the GoKubeDownscaler and by the webhook controller.
 
 :::info
 

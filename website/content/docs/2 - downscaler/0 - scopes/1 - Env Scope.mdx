@@ -90,6 +90,12 @@ You can find some examples below
 
 You can set the Env Scope in the Helm Chart by using the `configMap.extraConfig` field.
 
+Some fields of the [values.yaml file](repo:deployments/chart/values.yaml) are also written to the ConfigMap:
+
+- [`excludedNamespaces`](ref:docs-helm-excluded-namespaces) sets `EXCLUDE_NAMESPACES`
+- [`workloadScope.disabledNamespaces`](ref:docs-helm-workload-scope) sets `DISABLE_WORKLOAD_SCOPE_NAMESPACES`
+- [`workloadScope.disabledNamespacesSelector`](ref:docs-helm-workload-scope) sets `DISABLE_WORKLOAD_SCOPE_NAMESPACE_SELECTOR`
+
 ```yaml title="values.yaml"
 # ...
 
