@@ -3,7 +3,11 @@ module github.com/caas-team/gokubedownscaler
 go 1.26.11
 
 require (
+<<<<<<< HEAD
 	github.com/actions/actions-runner-controller v0.27.6
+=======
+	github.com/argoproj/argo-cd/v3 v3.6.3
+>>>>>>> c0576e9 (fix: refactored autoscalingrunnersets.go to use an unstructured client and added a dedicated test class (#635))
 	github.com/argoproj/argo-rollouts v1.10.2
 	github.com/kedacore/keda/v2 v2.21.0
 	github.com/open-policy-agent/cert-controller v0.16.0
