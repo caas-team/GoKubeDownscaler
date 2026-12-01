@@ -8,6 +8,9 @@
 <a target="_blank" href="/../../stargazers" title="Stars"><img alt="Stars" src="https://img.shields.io/github/stars/caas-team/GoKubeDownscaler?style=flat"></a>
 <a target="_blank" href="https://artifacthub.io/packages/helm/py-kube-downscaler/go-kube-downscaler" title="ArtifactHub"><img alt="go-kube-downscaler" src="https://img.shields.io/endpoint?url=https://artifacthub.io/badge/repository/go-kube-downscaler"></a>
 <a target="_blank" href="https://inviter.co/kube-downscaler" title="Slack Workspace"><img alt="Slack Workspace" src="https://img.shields.io/badge/slack-kube--downscaler-dark_green?style=flat&logo=slack"></a>
+<a href="https://landscape.bundesverband-green-software.de/" target="_blank" rel="noopener noreferrer">
+<img src="https://raw.githubusercontent.com/bundesverband-green-software/landscape/refs/heads/main/badges/kubernetes.svg" alt="Green Software Landscape">
+</a>
 
 <!-- markdownlint-enable line-length -->
 
