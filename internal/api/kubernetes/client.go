@@ -11,11 +11,6 @@ import (
 	"sync"
 	"time"
 
-<<<<<<< HEAD
-	actionsv1alpha1 "github.com/actions/actions-runner-controller/apis/actions.github.com/v1alpha1"
-=======
-	argocd "github.com/argoproj/argo-cd/v3/pkg/client/clientset/versioned"
->>>>>>> c0576e9 (fix: refactored autoscalingrunnersets.go to use an unstructured client and added a dedicated test class (#635))
 	argo "github.com/argoproj/argo-rollouts/pkg/client/clientset/versioned"
 	"github.com/caas-team/gokubedownscaler/internal/pkg/metrics"
 	"github.com/caas-team/gokubedownscaler/internal/pkg/scalable"
