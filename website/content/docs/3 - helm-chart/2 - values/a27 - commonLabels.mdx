@@ -1,0 +1,42 @@
+---
+title: commonLabels
+id: commonLabels
+globalReference: docs-helm-common-labels
+description: >
+  Learn how to add custom Kubernetes labels to GoKubeDownscaler chart resources with the
+  commonLabels Helm value.
+keywords: [commonLabels, labels]
+---
+
+# commonLabels
+
+The `commonLabels` value is a map of labels added to resources that use the chart's standard labels.
+This includes resources such as Deployments, PodDisruptionBudgets, PodMonitors, webhook Services,
+and certificates.
+
+The chart ignores the `helm.sh/chart`, `application`, `app.kubernetes.io/version`, and
+`app.kubernetes.io/managed-by` keys so its own label values cannot be overridden.
+Use `podLabels` for labels that should only be added to pods.
+
+:::info
+
+The default value for `commonLabels` is empty:
+
+```yaml
+commonLabels: {}
+```
+
+:::
+
+:::tip[Example:]
+
+```yaml
+commonLabels:
+  environment: production
+  team: platform
+```
+
+This adds `environment: production` and `team: platform` to resources that carry the chart's
+standard labels.
+
+:::
