@@ -16,7 +16,10 @@ and certificates.
 
 The chart ignores the `helm.sh/chart`, `application`, `app.kubernetes.io/version`, and
 `app.kubernetes.io/managed-by` keys so its own label values cannot be overridden.
-Use `podLabels` for labels that should only be added to pods.
+Consider using [`podLabels`](ref:docs-helm-pod-labels) instead if you only need labels on pods.
+
+A common use case for `commonLabels` is adding cost-allocation labels, such as a team or cost-center
+label, across chart-managed resources for billing and reporting.
 
 :::info
 
