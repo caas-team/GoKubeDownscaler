@@ -1,0 +1,40 @@
+---
+title: podLabels
+id: podLabels
+globalReference: docs-helm-pod-labels
+description: >
+  Learn how to add custom Kubernetes labels to GoKubeDownscaler pods using the podLabels Helm value.
+keywords: [podLabels, pod labels]
+---
+
+# podLabels
+
+The `podLabels` value is a map of labels added to the pods of the GoKubeDownscaler deployment.
+
+Use [`commonLabels`](ref:docs-helm-common-labels) instead when labels should also be applied across
+the chart-managed resources.
+
+Labels on pods are useful for billing, cost allocation, and telemetry. They allow monitoring,
+logging, and billing systems to associate pod-level metrics and costs with a team or service.
+
+:::info
+
+The default value for `podLabels` is empty:
+
+```yaml
+podLabels: {}
+```
+
+:::
+
+:::tip[Example:]
+
+```yaml
+podLabels:
+  environment: production
+  team: platform
+```
+
+This adds `environment: production` and `team: platform` to the GoKubeDownscaler pods.
+
+:::
