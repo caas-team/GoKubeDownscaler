@@ -315,6 +315,7 @@
 	"resources": { "$ref": "#/$defs/resources" },
 	"podAnnotations": { "$ref": "#/$defs/stringMap" },
 	"podLabels": { "$ref": "#/$defs/stringMap" },
+	"commonLabels": { "$ref": "#/$defs/stringMap" },
 	"extraEnv": {
 	  "type": "array",
 	  "items": { "$ref": "#/$defs/envVar" }
