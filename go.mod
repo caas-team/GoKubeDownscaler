@@ -3,7 +3,7 @@ module github.com/caas-team/gokubedownscaler
 go 1.27.4
 
 require (
-	github.com/argoproj/argo-cd/v3 v3.6.3
+	github.com/argoproj/argo-cd/v3 v3.6.4
 	github.com/argoproj/argo-rollouts v1.10.2
 	github.com/fluxcd/helm-controller/api v1.7.2
 	github.com/fluxcd/kustomize-controller/api v1.10.2
@@ -43,7 +43,7 @@ require (
 	github.com/Microsoft/go-winio v0.6.2 // indirect
 	github.com/ProtonMail/go-crypto v1.1.6 // indirect
 	github.com/antlr4-go/antlr/v4 v4.13.1 // indirect
-	github.com/argoproj/argo-cd/gitops-engine/v3 v3.6.3 // indirect
+	github.com/argoproj/argo-cd/gitops-engine/v3 v3.6.4 // indirect
 	github.com/argoproj/pkg/v2 v2.0.1 // indirect
 	github.com/beorn7/perks v1.0.1 // indirect
 	github.com/blang/semver/v4 v4.0.0 // indirect
