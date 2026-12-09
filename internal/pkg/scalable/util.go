@@ -58,6 +58,32 @@ const (
 	applicationKind             = "Application"
 )
 
+// FilterScopeCandidates returns the workloads whose namespace scope is needed by FilterExcluded.
+// Workloads not matching includeLabels or whose namespace is excluded by name are dropped,
+// so their namespaces are never fetched. Namespace label selectors are not applied here,
+// as they require the namespace scope itself.
+func FilterScopeCandidates(
+	workloads []Workload,
+	includeLabels util.RegexList,
+	excludedNamespaces util.ExcludeNamespaceFilter,
+) []Workload {
+	candidates := make([]Workload, 0, len(workloads))
+
+	for _, workload := range workloads {
+		if !isMatchingLabels(workload, includeLabels) {
+			continue
+		}
+
+		if excludedNamespaces.Namespaces.CheckMatchesAny(workload.GetNamespace()) {
+			continue
+		}
+
+		candidates = append(candidates, workload)
+	}
+
+	return candidates
+}
+
 // FilterExcluded filters the workloads to match the includeLabels, excludedNamespaces and excludedWorkloads.
 func FilterExcluded(
 	workloads []Workload,
