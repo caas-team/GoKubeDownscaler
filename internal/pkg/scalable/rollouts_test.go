@@ -60,7 +60,8 @@ func TestRollout_WorkloadRefDownscaleUpdateSucceeds(t *testing.T) {
 		if rawUpdate.Spec.Template != nil && string(rawUpdate.Spec.Template.Spec.Containers) == "null" {
 			writer.Header().Set("Content-Type", "application/json")
 			writer.WriteHeader(http.StatusUnprocessableEntity)
-			_ = json.NewEncoder(writer).Encode(metav1.Status{
+
+			if err := json.NewEncoder(writer).Encode(metav1.Status{
 				TypeMeta: metav1.TypeMeta{APIVersion: "v1", Kind: "Status"},
 				Status:   metav1.StatusFailure,
 				Message:  `Rollout.argoproj.io "app-rollout" is invalid: spec.template.spec.containers: Required value`,
@@ -76,13 +77,16 @@ func TestRollout_WorkloadRefDownscaleUpdateSucceeds(t *testing.T) {
 					}},
 				},
 				Code: http.StatusUnprocessableEntity,
-			})
+			}); err != nil {
+				t.Errorf("failed to encode status response: %v", err)
+			}
 
 			return
 		}
 
 		writer.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(writer).Encode(argov1alpha1.Rollout{
+
+		if err := json.NewEncoder(writer).Encode(argov1alpha1.Rollout{
 			TypeMeta: metav1.TypeMeta{
 				APIVersion: argov1alpha1.SchemeGroupVersion.String(),
 				Kind:       rolloutKind,
@@ -92,7 +96,9 @@ func TestRollout_WorkloadRefDownscaleUpdateSucceeds(t *testing.T) {
 				Namespace: "ns1",
 			},
 			Spec: updated.Spec,
-		})
+		}); err != nil {
+			t.Errorf("failed to encode rollout response: %v", err)
+		}
 	}))
 	defer server.Close()
 
