@@ -179,8 +179,8 @@ func (c *CommonRuntimeConfiguration) ParseConfigEnvVars() error {
 		}
 	}
 
-	if err := GetEnvValue("EXCLUDE_NAMESPACE_SELECTOR", &c.ExcludeNamespaces.NamespaceSelector); err != nil {
-		return fmt.Errorf("error while getting EXCLUDE_NAMESPACE_SELECTOR environment variable: %w", err)
+	if err := GetEnvValue("EXCLUDE_NAMESPACES_SELECTOR", &c.ExcludeNamespaces.NamespaceSelector); err != nil {
+		return fmt.Errorf("error while getting EXCLUDE_NAMESPACES_SELECTOR environment variable: %w", err)
 	}
 
 	// an empty value is treated as unset, because an empty regex would match (and exclude) every workload
