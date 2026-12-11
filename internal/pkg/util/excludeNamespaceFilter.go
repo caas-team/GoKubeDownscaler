@@ -16,5 +16,7 @@ func (f *ExcludeNamespaceFilter) IsExcluded(namespace string, namespaceLabels ma
 		return false
 	}
 
+	// The name check is pre-filtered in the main scan loop, but not in the admission controller
+	// or downscale policy loading, which need both the name and label checks.
 	return f.Namespaces.CheckMatchesAny(namespace) || f.NamespaceSelector.Matches(namespaceLabels)
 }
