@@ -68,7 +68,6 @@ function InstallTerminal() {
 /* ── Bar chart ── */
 
 type BarDatum = {
-  label: string;
   /** 0–100 percentage of the max bar height */
   pct: number;
   isAfter: boolean;
@@ -76,13 +75,38 @@ type BarDatum = {
 };
 
 const BARS: BarDatum[] = [
-  { label: "Jan", pct: 93, isAfter: false, savingsPct: 0 },
-  { label: "Feb", pct: 100, isAfter: false, savingsPct: 0 },
-  { label: "Mar", pct: 96, isAfter: false, savingsPct: 0 },
-  { label: "Apr", pct: 30, isAfter: true, savingsPct: 70 },
-  { label: "May", pct: 28, isAfter: true, savingsPct: 70 },
-  { label: "Jun", pct: 32, isAfter: true, savingsPct: 70 },
+  { pct: 93, isAfter: false, savingsPct: 0 },
+  { pct: 100, isAfter: false, savingsPct: 0 },
+  { pct: 96, isAfter: false, savingsPct: 0 },
+  { pct: 30, isAfter: true, savingsPct: 70 },
+  { pct: 28, isAfter: true, savingsPct: 70 },
+  { pct: 32, isAfter: true, savingsPct: 70 },
 ];
+
+const MONTH_NAMES = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
+];
+
+/** Returns the short month name `offset` months away from the current month. */
+function monthLabel(offset: number): string {
+  const date = new Date();
+  date.setMonth(date.getMonth() + offset);
+  return MONTH_NAMES[date.getMonth()];
+}
+
+/* Labels run from month-2 to month+3; the install happens between the 3rd and 4th bar. */
+const BAR_OFFSETS = [-2, -1, 0, 1, 2, 3];
 
 function CostChart() {
   const ref = useRef<HTMLDivElement>(null);
@@ -120,10 +144,12 @@ function CostChart() {
 
       {/* Bars */}
       <div className={styles.barsRow}>
+        {/* Vertical dotted line marking the installation */}
+        <div className={styles.installLine} aria-hidden="true" />
         {BARS.map((bar, i) => {
           const isInstallBar = bar.isAfter;
           return (
-            <div key={bar.label} className={styles.barCol}>
+            <div key={i} className={styles.barCol}>
               <div className={styles.barTrack}>
                 <div
                   className={`${styles.barFill} ${isInstallBar ? styles.barAfter : styles.barBefore}`}
@@ -141,7 +167,9 @@ function CostChart() {
                   }
                 />
               </div>
-              <span className={styles.barLabel}>{bar.label}</span>
+              <span className={styles.barLabel}>
+                {monthLabel(BAR_OFFSETS[i])}
+              </span>
             </div>
           );
         })}
