@@ -282,6 +282,7 @@
   font-family: "Menlo", "Monaco", "Consolas", "Courier New", monospace;
   margin-top: 0.35rem;
   font-weight: 600;
+  white-space: nowrap;
 }
 
 /* ── Saving badge inline ── */
@@ -326,6 +327,15 @@
   letter-spacing: 0.12em;
   font-family: "Menlo", "Monaco", "Consolas", "Courier New", monospace;
   white-space: nowrap;
+}
+
+.installLine {
+  position: absolute;
+  top: -1.75rem;
+  bottom: 0;
+  left: 50%;
+  border-left: 1px dotted rgba(255, 255, 255, 0.35);
+  pointer-events: none;
 }
 
 /* ── Legend ── */
