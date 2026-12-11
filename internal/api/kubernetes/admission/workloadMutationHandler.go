@@ -25,7 +25,7 @@ type WorkloadMutationHandler struct {
 	scopeCli             *values.Scope
 	scopeEnv             *values.Scope
 	scopeDefault         *values.Scope
-	serverSidePatching  bool
+	serverSidePatching   bool
 	includeNamespaces    *[]string
 	dryRun               bool
 	includeLabels        *util.RegexList
@@ -72,7 +72,7 @@ func NewWorkloadMutationHandler(
 		excludeWorkloads:     excludeWorkloads,
 		includeResourcesSet:  includeResources,
 		metricsEnabled:       metricsEnabled,
-		serverSidePatching:  serverSidePatching,
+		serverSidePatching:   serverSidePatching,
 		admissionMetrics:     admissionMetrics,
 		downscalePolicy:      downscalePolicy,
 		disableWorkloadScope: disableWorkloadScope,

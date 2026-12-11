@@ -319,6 +319,7 @@ func TestScanWorkload_DisableWorkloadScope(t *testing.T) {
 					"DownscaleWorkload",
 					values.AbsoluteReplicas(0),
 					mockWorkload,
+					false,
 					ctx,
 					mock.AnythingOfType("*slog.Logger"),
 				).Return(metrics.NewSavedResources(0, 0), nil)
