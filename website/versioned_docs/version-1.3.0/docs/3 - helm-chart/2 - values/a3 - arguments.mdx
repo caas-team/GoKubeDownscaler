@@ -39,13 +39,17 @@ Adding an argument will change how the GoKubeDownscaler behaves.
 
 ```yaml
 arguments:
-  - --interval=10s
   - --dry-run=true
+
+extraArguments:
+  - --interval=10s
 ```
 
 This configuration will set the GoKubeDownscaler to dry run mode,
 which makes it only print the actions it would have performed instead of actually scaling resources.
 Additionally, it sets the wait time between workload scans to 10 seconds.
+Downscaler-only flags (`--interval`, `--once`, `--leader-election`, `--max-retries-on-conflict`) belong in `extraArguments`,
+because `arguments` is also passed to the webhook, which does not accept them.
 
 :::
 

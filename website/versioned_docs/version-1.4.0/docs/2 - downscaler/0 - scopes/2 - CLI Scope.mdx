@@ -135,14 +135,17 @@ Here is a list containing all the fields that configure their respective cli arg
 - [`constrainedNamespaces`](ref:docs-helm-constrained-namespaces) directly sets `--namespace`
 
 All other arguments can be used via the `arguments` field.
+Downscaler-only flags like `--interval` go in `extraArguments`, because `arguments` is also passed to the webhook.
 
 ```yaml title="values.yaml"
 # ...
 
 arguments:
-  - --interval 2m
-  - --downscale-period "Sat-Sun 00:00-24:00 Europe/Paris"
+  - --downscale-period=Sat-Sun 00:00-24:00 Europe/Paris
   - --include-resources=deployments,jobs,scaledobjects,cronjobs
+
+extraArguments:
+  - --interval=2m
 # ...
 ```
 
