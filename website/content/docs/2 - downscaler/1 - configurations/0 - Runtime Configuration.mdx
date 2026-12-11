@@ -93,12 +93,37 @@ Here is a list of all the available runtime configurations for the Downscaler.
 - Default: `kube-system`, `kube-downscaler`
 - Where to set: [CLI Scope](ref:docs-cli-scope#runtime-configuration), [ENV Scope](ref:docs-env-scope)
 
+### Exclude Namespaces Selector
+
+- Type: string ([label selector](https://kubernetes.io/docs/concepts/overview/working-with-objects/labels/#label-selectors)
+  matching namespace labels)
+- Description: Makes the downscaler exclude workloads within namespaces whose labels match the selector.
+  It works alongside [Exclude Namespaces](#exclude-namespaces): a namespace is excluded if either its name or its labels match.
+  An invalid selector makes the component fail at startup.
+- Examples: `team=platform`, `kubernetes.io/metadata.name notin (kube-system,monitoring)`
+- Default: none
+- Where to set: [CLI Scope](ref:docs-cli-scope#runtime-configuration) (`--exclude-namespaces-selector`),
+  [ENV Scope](ref:docs-env-scope#runtime-configuration) (`EXCLUDE_NAMESPACES_SELECTOR`)
+
 ### Exclude Deployments
 
 - Type: [Regex List](ref:docs-regex-list) (list of regex patterns matching workload names)
 - Description: Makes the downscaler exclude workloads with matching names (restricts the 'cluster-wide' scopes to exclude matching workloads).
 - Default: none
-- Where to set: [CLI Scope](ref:docs-cli-scope#runtime-configuration), [ENV Scope](ref:docs-env-scope)
+- Where to set: [CLI Scope](ref:docs-cli-scope#runtime-configuration) (`--exclude-deployments`), [ENV Scope](ref:docs-env-scope)
+
+### Exclude Deployments Selector
+
+- Type: string ([label selector](https://kubernetes.io/docs/concepts/overview/working-with-objects/labels/#label-selectors)
+  matching workload labels)
+- Description: Makes the downscaler exclude workloads whose labels match the selector
+  (restricts the 'cluster-wide' scopes to exclude matching workloads).
+  It works alongside [Exclude Deployments](#exclude-deployments): a workload is excluded if either its name or its labels match.
+  An invalid selector makes the component fail at startup.
+- Examples: `downscaler/exclude=true`, `team=platform`
+- Default: none
+- Where to set: [CLI Scope](ref:docs-cli-scope#runtime-configuration) (`--exclude-deployments-selector`),
+  [ENV Scope](ref:docs-env-scope#runtime-configuration) (`EXCLUDE_DEPLOYMENTS_SELECTOR`)
 
 ### Matching Labels
 
