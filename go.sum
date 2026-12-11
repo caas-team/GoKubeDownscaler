@@ -439,8 +439,8 @@ github.com/stretchr/testify v1.8.0/go.mod h1:yNjHg4UonilssWZ8iaSj1OCr/vHnekPRkoO
 github.com/stretchr/testify v1.8.1/go.mod h1:w2LPCIKwWwSfY2zedu0+kehJoqGctiVI29o6fzry7u4=
 github.com/stretchr/testify v1.12.1 h1:EuwCh5fleGS7H32xRwO3wRGT7DxrDhLAT6FF8MpWDWE=
 github.com/stretchr/testify v1.12.1/go.mod h1:MDEgiDPPsNp5cuIrHPPCyornHKgEVbtFUmoNlxoYthg=
-github.com/szuecs/routegroup-client v0.37.1 h1:fUkEoMGJIGno9UIzFhphIIBrDI4MX6Rm6A0T9Ffr3hU=
-github.com/szuecs/routegroup-client v0.37.1/go.mod h1:FFxWo+z7v5ATPp07EoHWlKDlTG9bBew7SjRgufOIy10=
+github.com/szuecs/routegroup-client v0.37.2 h1:8ePFmVBXCc7yvi9fq9LfTqW1wnNSrhcDZYAH3egHafY=
+github.com/szuecs/routegroup-client v0.37.2/go.mod h1:D2QAvQAyErVkuMJru+HELDhg5MZLb28Zi0o5QuUWmHs=
 github.com/tidwall/gjson v1.20.6 h1:Wk62aj5eK6e5MC+hn9fkRb4KndcvFWAtKIMVN/naHxQ=
 github.com/tidwall/gjson v1.20.6/go.mod h1:jV1Xkr7LRLVFhesDFU/nInoQ+MjVlnuqkUreTWMveUo=
 github.com/tidwall/match v1.2.0 h1:0pt8FlkOwjN2fPt4bIl4BoNxb98gGHN2ObFEDkrfZnM=
@@ -474,8 +474,8 @@ github.com/yuin/goldmark v1.4.1/go.mod h1:mwnBkeHKe2W/ZEtQ+71ViKU8L12m81fl3OWwC1
 github.com/yuin/goldmark v1.4.13/go.mod h1:6yULJ656Px+3vBD8DxQVa3kxgyrAnzto9xy5taEt/CY=
 github.com/yuin/gopher-lua v1.1.2 h1:yF/FjE3hD65tBbt0VXLE13HWS9h34fdzJmrWRXwobGA=
 github.com/yuin/gopher-lua v1.1.2/go.mod h1:7aRmXIWl37SqRf0koeyylBEzJ+aPt8A+mmkQ4f1ntR8=
-github.com/zalando-incubator/stackset-controller v1.4.148 h1:m25H9BLOPadumtje53ihH1alz5HE4SSHYtusxDgq5qc=
-github.com/zalando-incubator/stackset-controller v1.4.148/go.mod h1:gyE/FmelJdoSun2yoBkiYaInYkZNTyLz79nMBEx8GQg=
+github.com/zalando-incubator/stackset-controller v1.4.149 h1:z0y6m2GWCGPjuo3IlPV4QaF+EojY/kofIim2dAA1X74=
+github.com/zalando-incubator/stackset-controller v1.4.149/go.mod h1:TO+v9mr236HxqraeSINBvybArkXgXvFbbb6Vcvx0lSM=
 github.com/zalando/postgres-operator v1.15.1 h1:WjZA6KySmDw4bpY77lk/5P+vYCAf2xMCmVl/EOyu7Ww=
 github.com/zalando/postgres-operator v1.15.1/go.mod h1:pXM8YFzLgrFdsmhypHsWGJcA2zQkhFA+B9fwqnj7tYw=
 github.com/zeebo/xxh3 v1.1.0 h1:s7DLGDK45Dyfg7++yxI0khrfwq9661w9EN78eP/UZVs=
