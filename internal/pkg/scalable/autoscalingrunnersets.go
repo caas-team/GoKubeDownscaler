@@ -13,6 +13,7 @@ import (
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/runtime/schema"
+	"k8s.io/apimachinery/pkg/types"
 	ctrlclient "sigs.k8s.io/controller-runtime/pkg/client"
 )
 
@@ -153,10 +154,10 @@ func (a *autoscalingRunnerSet) Copy() (Workload, error) {
 	}, nil
 }
 
-// Compare compares the workload with another workload and returns the differences as a jsondiff.Patch.
+// GenerateJSONDiff compares the workload with another workload and returns the differences as a jsondiff.Patch.
 //
 //nolint:varnamelen // short names are ok for the workflow of this function
-func (a *autoscalingRunnerSet) Compare(workloadCopy Workload) (jsondiff.Patch, error) {
+func (a *autoscalingRunnerSet) GenerateJSONDiff(workloadCopy Workload) (jsondiff.Patch, error) {
 	rswCopy, ok := workloadCopy.(*replicaScaledWorkload)
 	if !ok {
 		return nil, newExpectTypeGotTypeError((*replicaScaledWorkload)(nil), workloadCopy)
@@ -177,4 +178,36 @@ func (a *autoscalingRunnerSet) Compare(workloadCopy Workload) (jsondiff.Patch, e
 	}
 
 	return diff, nil
+}
+
+// GeneratePatchDiff generates a server-side apply patch containing basic metadata and modified fields.
+//
+//nolint:varnamelen // short names are ok for the workflow of this function
+func (a *autoscalingRunnerSet) GeneratePatchDiff(workloadCopy Workload) ([]byte, error) {
+	rswCopy, ok := workloadCopy.(*replicaScaledWorkload)
+	if !ok {
+		return nil, newExpectTypeGotTypeError((*replicaScaledWorkload)(nil), workloadCopy)
+	}
+
+	depCopy, ok := rswCopy.replicaScaledResource.(*autoscalingRunnerSet)
+	if !ok {
+		return nil, newExpectTypeGotTypeError((*autoscalingRunnerSet)(nil), rswCopy.replicaScaledResource)
+	}
+
+	if a.Unstructured == nil || depCopy.Unstructured == nil {
+		return nil, newNilUnderlyingObjectError(a.GetKind())
+	}
+
+	return generateServerSideApplyPatch(a.Unstructured, depCopy.Unstructured)
+}
+
+// Patch applies a patch to the autoscalingrunnerset.
+func (a *autoscalingRunnerSet) Patch(
+	clientsets *Clientsets,
+	patchType types.PatchType,
+	patchData []byte,
+	manageFields bool,
+	ctx context.Context,
+) error {
+	return patchControllerRuntimeObject(clientsets.Client, a.Unstructured, patchType, patchData, manageFields, ctx)
 }
