@@ -3,10 +3,10 @@ module github.com/caas-team/gokubedownscaler
 go 1.27.4
 
 require (
-	github.com/argoproj/argo-cd/v3 v3.6.4
-	github.com/argoproj/argo-rollouts v1.10.2
-	github.com/fluxcd/helm-controller/api v1.7.2
-	github.com/fluxcd/kustomize-controller/api v1.10.2
+	github.com/argoproj/argo-cd/v3 v3.6.6
+	github.com/argoproj/argo-rollouts v1.11.0
+	github.com/fluxcd/helm-controller/api v1.7.3
+	github.com/fluxcd/kustomize-controller/api v1.10.3
 	github.com/kedacore/keda/v2 v2.21.1
 	github.com/open-policy-agent/cert-controller v0.16.0
 	github.com/openkruise/kruise v1.9.3
@@ -18,11 +18,11 @@ require (
 	github.com/zalando-incubator/stackset-controller v1.4.149
 	github.com/zalando/postgres-operator v1.15.1
 	go.uber.org/zap v1.28.0
-	k8s.io/api v0.37.3
-	k8s.io/apimachinery v0.37.3
-	k8s.io/apiserver v0.37.3
-	k8s.io/client-go v0.37.3
-	k8s.io/component-base v0.37.3
+	k8s.io/api v0.37.4
+	k8s.io/apimachinery v0.37.4
+	k8s.io/apiserver v0.37.4
+	k8s.io/client-go v0.37.4
+	k8s.io/component-base v0.37.4
 	k8s.io/utils v0.0.0-20261023123148-ca04ba58ecab
 	sigs.k8s.io/controller-runtime v0.25.3
 	sigs.k8s.io/gateway-api v1.7.0
@@ -43,7 +43,7 @@ require (
 	github.com/Microsoft/go-winio v0.6.2 // indirect
 	github.com/ProtonMail/go-crypto v1.1.6 // indirect
 	github.com/antlr4-go/antlr/v4 v4.13.1 // indirect
-	github.com/argoproj/argo-cd/gitops-engine/v3 v3.6.4 // indirect
+	github.com/argoproj/argo-cd/gitops-engine/v3 v3.6.6 // indirect
 	github.com/argoproj/pkg/v2 v2.0.1 // indirect
 	github.com/beorn7/perks v1.0.1 // indirect
 	github.com/blang/semver/v4 v4.0.0 // indirect
