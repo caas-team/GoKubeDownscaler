@@ -186,13 +186,8 @@ github.com/stretchr/testify v1.12.1 h1:EuwCh5fleGS7H32xRwO3wRGT7DxrDhLAT6FF8MpWD
 github.com/stretchr/testify v1.12.1/go.mod h1:MDEgiDPPsNp5cuIrHPPCyornHKgEVbtFUmoNlxoYthg=
 github.com/szuecs/routegroup-client v0.37.2 h1:8ePFmVBXCc7yvi9fq9LfTqW1wnNSrhcDZYAH3egHafY=
 github.com/szuecs/routegroup-client v0.37.2/go.mod h1:D2QAvQAyErVkuMJru+HELDhg5MZLb28Zi0o5QuUWmHs=
-<<<<<<< HEAD
 github.com/tidwall/gjson v1.20.7 h1:gD5awu3KIaG52afpLBeHqeepkCT1ZsUrUQlQQNX9npk=
 github.com/tidwall/gjson v1.20.7/go.mod h1:jV1Xkr7LRLVFhesDFU/nInoQ+MjVlnuqkUreTWMveUo=
-=======
-github.com/tidwall/gjson v1.20.6 h1:Wk62aj5eK6e5MC+hn9fkRb4KndcvFWAtKIMVN/naHxQ=
-github.com/tidwall/gjson v1.20.6/go.mod h1:jV1Xkr7LRLVFhesDFU/nInoQ+MjVlnuqkUreTWMveUo=
->>>>>>> e7e5882 (chore(deps): bump github.com/zalando-incubator/stackset-controller (#645))
 github.com/tidwall/match v1.2.0 h1:0pt8FlkOwjN2fPt4bIl4BoNxb98gGHN2ObFEDkrfZnM=
 github.com/tidwall/match v1.2.0/go.mod h1:eRSPERbgtNPcGhD8UCthc6PmLEQXEWd3PRB5JTxsfmM=
 github.com/tidwall/pretty v1.3.1 h1:TBuZXNmU9DsDuXrAiC6bro5cHyfNTkcEkyJSbX7tsxs=
@@ -209,17 +204,8 @@ github.com/xiang90/probing v0.0.0-20221125231312-a49e3df8f510 h1:S2dVYn90KE98chq
 github.com/xiang90/probing v0.0.0-20221125231312-a49e3df8f510/go.mod h1:UETIi67q53MR2AWcXfiuqkDkRtnGDLqkBTpCHuJHxtU=
 github.com/yuin/goldmark v1.1.27/go.mod h1:3hX8gzYuyVAZsxl0MRgGTJEmQBFcNTphYh9decYSb74=
 github.com/yuin/goldmark v1.2.1/go.mod h1:3hX8gzYuyVAZsxl0MRgGTJEmQBFcNTphYh9decYSb74=
-<<<<<<< HEAD
-github.com/zalando-incubator/stackset-controller v1.4.148 h1:m25H9BLOPadumtje53ihH1alz5HE4SSHYtusxDgq5qc=
-github.com/zalando-incubator/stackset-controller v1.4.148/go.mod h1:gyE/FmelJdoSun2yoBkiYaInYkZNTyLz79nMBEx8GQg=
-=======
-github.com/yuin/goldmark v1.4.1/go.mod h1:mwnBkeHKe2W/ZEtQ+71ViKU8L12m81fl3OWwC1Zlc8k=
-github.com/yuin/goldmark v1.4.13/go.mod h1:6yULJ656Px+3vBD8DxQVa3kxgyrAnzto9xy5taEt/CY=
-github.com/yuin/gopher-lua v1.1.2 h1:yF/FjE3hD65tBbt0VXLE13HWS9h34fdzJmrWRXwobGA=
-github.com/yuin/gopher-lua v1.1.2/go.mod h1:7aRmXIWl37SqRf0koeyylBEzJ+aPt8A+mmkQ4f1ntR8=
 github.com/zalando-incubator/stackset-controller v1.4.149 h1:z0y6m2GWCGPjuo3IlPV4QaF+EojY/kofIim2dAA1X74=
 github.com/zalando-incubator/stackset-controller v1.4.149/go.mod h1:TO+v9mr236HxqraeSINBvybArkXgXvFbbb6Vcvx0lSM=
->>>>>>> e7e5882 (chore(deps): bump github.com/zalando-incubator/stackset-controller (#645))
 github.com/zalando/postgres-operator v1.15.1 h1:WjZA6KySmDw4bpY77lk/5P+vYCAf2xMCmVl/EOyu7Ww=
 github.com/zalando/postgres-operator v1.15.1/go.mod h1:pXM8YFzLgrFdsmhypHsWGJcA2zQkhFA+B9fwqnj7tYw=
 go.etcd.io/bbolt v1.5.0 h1:S7GAl7Fxv12yohbwFfIbQCGDWbQbtDGPET4P/bD4lxU=
@@ -340,18 +326,18 @@ gopkg.in/natefinch/lumberjack.v2 v2.2.1 h1:bBRl1b0OH9s/DuPhuXpNl+VtCaJXFZ5/uEFST
 gopkg.in/natefinch/lumberjack.v2 v2.2.1/go.mod h1:YD8tP3GAjkrDg1eZH7EGmyESg/lsYskCTPBJVb9jqSc=
 gopkg.in/yaml.v3 v3.0.1 h1:fxVm/GzAzEWqLHuvctI91KS9hhNmmWOoWu0XTYJS7CA=
 gopkg.in/yaml.v3 v3.0.1/go.mod h1:K4uyk7z7BCEPqu6E+C64Yfv1cQ7kz7rIZviUmN+EgEM=
-k8s.io/api v0.37.3 h1:FJiwAdL36Qacogp5Q78ANthlzjGHHOo3cNYsI3p4F7I=
-k8s.io/api v0.37.3/go.mod h1:o60SYkL1mnbKTXxr01zf7OaRG6aAErSzdOXEmcjVsNw=
+k8s.io/api v0.37.4 h1:nsUhFkIZbo2sAv1lssWDFpB340LFBkdHbYrkvDBTD50=
+k8s.io/api v0.37.4/go.mod h1:9pfOu8zQ0AkAGy8FFp3cileSGRUrrcuwgq3Rrt6kZUU=
 k8s.io/apiextensions-apiserver v0.37.3 h1:U66onuXqgzTNfIhH1v7f/kE7MaChTk4nwefHDK9eILo=
 k8s.io/apiextensions-apiserver v0.37.3/go.mod h1:fPIcqp/IUDG9pP1jtj/Hs9cp9+isQS/P/ig7qo7+aks=
-k8s.io/apimachinery v0.37.3 h1:0fC5KINyhJo/QZBIkJ2IeqdWtrI+0WGNAFMnTE8HIjI=
-k8s.io/apimachinery v0.37.3/go.mod h1:OsyLAd4Zzn4L724/ZEQPnH0a6Kn282D6B4LEh8RZ7EM=
-k8s.io/apiserver v0.37.3 h1:8n5UkXHQ13bcIAoNS3jlMqqZXpHevmwpR9HeTDHKvyc=
-k8s.io/apiserver v0.37.3/go.mod h1:zkGrArBIDfNBOOcnDdqKA7ONoLxSk21MooEY6KGv4Us=
-k8s.io/client-go v0.37.3 h1:lWCiKUqAZ4KRcRyvT0tc4+Z0oZM9mzEjdjvIuw0F+RE=
-k8s.io/client-go v0.37.3/go.mod h1:4AMX9QbbAtkVjM+Uq+D6wxcEBKLoDFvoAyXuV5IyWtE=
-k8s.io/component-base v0.37.3 h1:65+3BfMXHmKugOX6Obcj/Z22D6bHzCk5J7CUUdvAyaQ=
-k8s.io/component-base v0.37.3/go.mod h1:QFmbg3XLOgnvmJYbaO+rPcY/PlPZWcDyJYec2UqferI=
+k8s.io/apimachinery v0.37.4 h1:3Rljh1RoRMWTDya7/vk7vK/7zlpatNpppTJxqktk6gs=
+k8s.io/apimachinery v0.37.4/go.mod h1:ochKhHwssTiiYVKb6zq5Y2QgPEob2IwB1J/TvEzgfwo=
+k8s.io/apiserver v0.37.4 h1:NLb5TsZCScPD542+7YQg0OFv/T2BAGUWQ3TcB8DHX5M=
+k8s.io/apiserver v0.37.4/go.mod h1:uGYUaYOn1l9rtsBQQndpo3JVsENNbSYQ0sR+6F9YtMo=
+k8s.io/client-go v0.37.4 h1:7fEnnYp25zR/fRg352GxRaXC5j6UDtSGTVyfJCwax6Q=
+k8s.io/client-go v0.37.4/go.mod h1:auVTglYR+2XxepIHqEFue8WSmUQhqwMfTb2gtFEaf+M=
+k8s.io/component-base v0.37.4 h1:7U3tZwn/beJPctAUFOC4qEETdVWW0zUR8cQFr8j0/tI=
+k8s.io/component-base v0.37.4/go.mod h1:TdaHNClaGbfaLL2E4jiEysREFKMwuCShA+qed5Wiy4o=
 k8s.io/klog/v2 v2.140.0 h1:Tf+J3AH7xnUzZyVVXhTgGhEKnFqye14aadWv7bzXdzc=
 k8s.io/klog/v2 v2.140.0/go.mod h1:o+/RWfJ6PwpnFn7OyAG3QnO47BFsymfEfrz6XyYSSp0=
 k8s.io/kube-aggregator v0.35.2 h1:bnF7E238wUOVaPpTyKrqGCAEXOAJ6HRTARvJTZ0UIC0=

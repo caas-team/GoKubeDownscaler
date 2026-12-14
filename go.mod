@@ -15,11 +15,11 @@ require (
 	github.com/zalando-incubator/stackset-controller v1.4.149
 	github.com/zalando/postgres-operator v1.15.1
 	go.uber.org/zap v1.28.0
-	k8s.io/api v0.37.3
-	k8s.io/apimachinery v0.37.3
-	k8s.io/apiserver v0.37.3
-	k8s.io/client-go v0.37.3
-	k8s.io/component-base v0.37.3
+	k8s.io/api v0.37.4
+	k8s.io/apimachinery v0.37.4
+	k8s.io/apiserver v0.37.4
+	k8s.io/client-go v0.37.4
+	k8s.io/component-base v0.37.4
 	sigs.k8s.io/controller-runtime v0.25.3
 	sigs.k8s.io/gateway-api v1.6.3
 )
@@ -82,11 +82,7 @@ require (
 	github.com/spf13/pflag v1.1.0 // indirect
 	github.com/stretchr/objx v0.8.0 // indirect
 	github.com/szuecs/routegroup-client v0.37.2 // indirect
-<<<<<<< HEAD
 	github.com/tidwall/gjson v1.20.7 // indirect
-=======
-	github.com/tidwall/gjson v1.20.6 // indirect
->>>>>>> e7e5882 (chore(deps): bump github.com/zalando-incubator/stackset-controller (#645))
 	github.com/tidwall/match v1.2.0 // indirect
 	github.com/tidwall/pretty v1.3.1 // indirect
 	github.com/tidwall/sjson v1.2.11 // indirect
