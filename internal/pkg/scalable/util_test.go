@@ -7,8 +7,10 @@ import (
 
 	"github.com/caas-team/gokubedownscaler/internal/pkg/metrics"
 	"github.com/caas-team/gokubedownscaler/internal/pkg/util"
+	"github.com/caas-team/gokubedownscaler/internal/pkg/values"
 	"github.com/kedacore/keda/v2/apis/keda/v1alpha1"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	appsv1 "k8s.io/api/apps/v1"
 	v1 "k8s.io/api/batch/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -337,9 +339,97 @@ func TestFilterExcluded(t *testing.T) { //nolint: maintidx// fine to read and un
 			got := FilterExcluded(
 				test.workloads,
 				test.includeLabels,
-				test.excludedNamespaces,
-				test.excludedWorkloads,
+				util.ExcludeNamespaceFilter{Namespaces: test.excludedNamespaces},
+				util.ExcludeWorkloadFilter{Workloads: test.excludedWorkloads},
 				test.currentNamespaceToMetrics,
+				nil,
+				nil,
+			)
+
+			assert.Equal(t, test.want, got)
+		})
+	}
+}
+
+func TestFilterExcludedBySelector(t *testing.T) {
+	t.Parallel()
+
+	newDeployment := func(name, namespace string, labels map[string]string) Workload {
+		return &replicaScaledWorkload{&deployment{Deployment: &appsv1.Deployment{
+			ObjectMeta: metav1.ObjectMeta{
+				Name:      name,
+				Namespace: namespace,
+				Labels:    labels,
+			},
+		}}}
+	}
+
+	excludedNs := newDeployment("excluded-ns-deploy", "ns-excluded", nil)
+	kept := newDeployment("kept-deploy", "ns-kept", nil)
+	labeledNs := newDeployment("labeled-ns-deploy", "ns-labeled", nil)
+	labeledWorkload := newDeployment("labeled-deploy", "ns-kept", map[string]string{"exclude": "true"})
+
+	namespaceScopes := map[string]*values.NamespaceScope{
+		"ns-excluded": {Labels: map[string]string{"exclude": "true"}},
+		"ns-kept":     {Labels: map[string]string{"exclude": "false"}},
+		"ns-labeled":  {Labels: map[string]string{"exclude": "true"}},
+	}
+
+	namespaceSelector := util.LabelSelectorValue{}
+	require.NoError(t, namespaceSelector.Set("exclude=true"))
+
+	workloadSelector := util.LabelSelectorValue{}
+	require.NoError(t, workloadSelector.Set("exclude=true"))
+
+	tests := []struct {
+		name            string
+		workloads       []Workload
+		namespaceFilter util.ExcludeNamespaceFilter
+		workloadFilter  util.ExcludeWorkloadFilter
+		scopes          map[string]*values.NamespaceScope
+		want            []Workload
+	}{
+		{
+			name:            "namespace selector excludes workloads of matching namespaces",
+			workloads:       []Workload{excludedNs, kept, labeledNs},
+			namespaceFilter: util.ExcludeNamespaceFilter{NamespaceSelector: namespaceSelector},
+			scopes:          namespaceScopes,
+			want:            []Workload{kept},
+		},
+		{
+			name:            "namespace selector without namespace scope does not exclude",
+			workloads:       []Workload{excludedNs, kept},
+			namespaceFilter: util.ExcludeNamespaceFilter{NamespaceSelector: namespaceSelector},
+			scopes:          nil,
+			want:            []Workload{excludedNs, kept},
+		},
+		{
+			name:           "workload selector excludes matching workloads",
+			workloads:      []Workload{labeledWorkload, kept},
+			workloadFilter: util.ExcludeWorkloadFilter{WorkloadSelector: workloadSelector},
+			scopes:         namespaceScopes,
+			want:           []Workload{kept},
+		},
+		{
+			name:           "empty selectors exclude nothing",
+			workloads:      []Workload{labeledWorkload, kept},
+			workloadFilter: util.ExcludeWorkloadFilter{},
+			scopes:         namespaceScopes,
+			want:           []Workload{labeledWorkload, kept},
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			got := FilterExcluded(
+				test.workloads,
+				nil,
+				test.namespaceFilter,
+				test.workloadFilter,
+				nil,
+				test.scopes,
 				nil,
 			)
 

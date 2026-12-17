@@ -146,7 +146,7 @@ func TestScanWorkload_DownscalePolicy(t *testing.T) {
 		values.GetDefaultScope(),
 		values.NewScope(),
 		values.NewScope(),
-		map[string]*client.NamespaceScope{"test-namespace": {Scope: values.NewScope()}},
+		map[string]*values.NamespaceScope{"test-namespace": {Scope: values.NewScope()}},
 		policies,
 		&metrics.NamespaceMetricsHolder{},
 		&runtimeConfiguration{},
@@ -186,7 +186,7 @@ func TestScanWorkload(t *testing.T) {
 	scopeCli.DownscaleReplicas = values.AbsoluteReplicas(0)
 	scopeCli.GracePeriod = 15 * time.Minute
 
-	namespaceScopes := map[string]*client.NamespaceScope{
+	namespaceScopes := map[string]*values.NamespaceScope{
 		"test-namespace": {Scope: &values.Scope{
 			DownscaleReplicas: values.AbsoluteReplicas(0),
 			GracePeriod:       15 * time.Minute,
@@ -299,7 +299,7 @@ func TestScanWorkload_DisableWorkloadScope(t *testing.T) {
 			}, noopResourceLogger{}, nil, ctx)
 			require.NoError(t, err)
 
-			namespaceScopes := map[string]*client.NamespaceScope{
+			namespaceScopes := map[string]*values.NamespaceScope{
 				"test-namespace": {Scope: scopeNamespace, Labels: test.namespaceLabels},
 			}
 

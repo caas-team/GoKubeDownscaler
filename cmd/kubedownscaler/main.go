@@ -204,22 +204,25 @@ func startScanning(
 			return fmt.Errorf("failed to get workloads: %w", err)
 		}
 
+		scopeCandidates := scalable.FilterScopeCandidates(workloads, config.IncludeLabels, config.ExcludeNamespaces)
+
+		namespaceScopes, errs := client.GetNamespacesScopes(scopeCandidates, ctx)
+		if len(errs) > 0 {
+			handleNamespaceScopeParsingErrors(errs, config, currentNamespaceToMetrics)
+		}
+
 		workloads = scalable.FilterExcluded(
 			workloads,
 			config.IncludeLabels,
 			config.ExcludeNamespaces,
 			config.ExcludeWorkloads,
 			currentNamespaceToMetrics,
+			namespaceScopes,
 			slog.Default(),
 		)
 		slog.Debug("scanning over workloads matching filters", "amount", len(workloads))
 
-		namespaceScopes, errs := client.GetNamespacesScopes(workloads, ctx)
-		if len(errs) > 0 {
-			handleNamespaceScopeParsingErrors(errs, config, currentNamespaceToMetrics)
-		}
-
-		policies := loadDownscalePolicies(client, config, ctx)
+		policies := loadDownscalePolicies(client, config, namespaceScopes, ctx)
 
 		var waitGroup sync.WaitGroup
 		for _, workload := range workloads {
@@ -398,7 +401,7 @@ func scanWorkload(
 	client kubernetes.Client,
 	ctx context.Context,
 	scopeDefault, scopeCli, scopeEnv *values.Scope,
-	namespaceScopes map[string]*kubernetes.NamespaceScope,
+	namespaceScopes map[string]*values.NamespaceScope,
 	policies *downscalePolicies,
 	workloadNamespaceMetrics *metrics.NamespaceMetricsHolder,
 	config *runtimeConfiguration,

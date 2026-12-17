@@ -32,14 +32,14 @@ type MockClient struct {
 func (m *MockClient) GetNamespaceScope(
 	namespace string,
 	ctx context.Context,
-) (*client.NamespaceScope, error) {
+) (*values.NamespaceScope, error) {
 	args := m.Called(namespace, ctx)
-	return args.Get(0).(*client.NamespaceScope), args.Error(1)
+	return args.Get(0).(*values.NamespaceScope), args.Error(1)
 }
 
 // namespaceScope wraps a scope into a namespace scope without labels.
-func namespaceScope(scope *values.Scope) *client.NamespaceScope {
-	return &client.NamespaceScope{Scope: scope}
+func namespaceScope(scope *values.Scope) *values.NamespaceScope {
+	return &values.NamespaceScope{Scope: scope}
 }
 
 func (m *MockClient) GetDownscalePolicies(namespaces []string, ctx context.Context) ([]*policy.Policy, error) {
@@ -197,7 +197,7 @@ func newHandlerWithMocks(mockClient *MockClient) *WorkloadMutationHandler {
 	return NewWorkloadMutationHandler(
 		mockClient,
 		values.NewScope(), values.NewScope(), values.GetDefaultScope(),
-		false, nil, &util.RegexList{regexp.MustCompile(".*")}, &util.RegexList{}, &util.RegexList{},
+		false, nil, &util.RegexList{regexp.MustCompile(".*")}, &util.ExcludeNamespaceFilter{}, &util.ExcludeWorkloadFilter{},
 		map[string]struct{}{"deployments": {}, "scaledobjects": {}}, false,
 		nil, false, nil,
 	)
@@ -344,7 +344,7 @@ func TestEvaluateMutation(t *testing.T) {
 			},
 			setupHandler: func(h *WorkloadMutationHandler) {
 				h.includeNamespaces = &[]string{"default"}
-				h.excludeWorkloads = &util.RegexList{regexp.MustCompile("test-deploy")}
+				h.excludeWorkloads = &util.ExcludeWorkloadFilter{Workloads: util.RegexList{regexp.MustCompile("test-deploy")}}
 			},
 			request: func(t *testing.T) *http.Request {
 				t.Helper()
@@ -404,7 +404,7 @@ func TestEvaluateMutation(t *testing.T) {
 			},
 			setupHandler: func(h *WorkloadMutationHandler) {
 				h.includeNamespaces = &[]string{"default"}
-				excluded := util.RegexList{regexp.MustCompile("test-deploy")}
+				excluded := util.ExcludeWorkloadFilter{Workloads: util.RegexList{regexp.MustCompile("test-deploy")}}
 				h.excludeWorkloads = &excluded
 			},
 			request: func(t *testing.T) *http.Request {
@@ -507,7 +507,7 @@ func TestEvaluateMutation_DisableWorkloadScope(t *testing.T) {
 			mockClient := &MockClient{}
 			mockClient.On("GetScaledObjects", "team-a", mock.Anything).Return([]scalable.Workload{}, nil)
 			mockClient.On("GetNamespaceScope", "team-a", mock.Anything).Return(
-				&client.NamespaceScope{Scope: scope, Labels: testCase.namespaceLabels}, nil,
+				&values.NamespaceScope{Scope: scope, Labels: testCase.namespaceLabels}, nil,
 			)
 
 			handler := newHandlerWithMocks(mockClient)
@@ -527,4 +527,67 @@ func TestEvaluateMutation_DisableWorkloadScope(t *testing.T) {
 			require.Contains(t, resp.Response.Result.Message, testCase.expectedMessage)
 		})
 	}
+}
+
+func TestEvaluateMutationExcludeNamespaceSelector(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name            string
+		selector        string
+		namespaceLabels map[string]string
+		expectExcluded  bool
+	}{
+		{
+			name:            "namespace excluded when its labels match the selector",
+			selector:        "team=a",
+			namespaceLabels: map[string]string{"team": "a"},
+			expectExcluded:  true,
+		},
+		{
+			name:            "namespace not excluded when its labels do not match the selector",
+			selector:        "team=a",
+			namespaceLabels: map[string]string{"team": "b"},
+			expectExcluded:  false,
+		},
+	}
+
+	for _, testCase := range tests {
+		t.Run(testCase.name, func(t *testing.T) {
+			t.Parallel()
+
+			mockClient := &MockClient{}
+			mockClient.On("GetScaledObjects", "team-a", mock.Anything).Return([]scalable.Workload{}, nil)
+			mockClient.On("GetNamespaceScope", "team-a", mock.Anything).Return(
+				&values.NamespaceScope{Scope: values.NewScope(), Labels: testCase.namespaceLabels}, nil,
+			)
+
+			handler := newHandlerWithMocks(mockClient)
+			handler.dryRun = true
+			require.NoError(t, handler.excludeNamespaces.NamespaceSelector.Set(testCase.selector))
+
+			input, err := parseAdmissionReviewFromRequest(newDeploymentRequestWithLabels(t, "team-a"))
+			require.NoError(t, err)
+
+			resp, err := handler.evaluateWorkloadMutation(t.Context(), mustParseDeployment(t, input), input, false, slog.Default())
+			require.NoError(t, err)
+
+			if testCase.expectExcluded {
+				require.Contains(t, resp.Response.Result.Message, "workload is excluded from downscaling, doesn't need mutation")
+			} else {
+				require.NotContains(t, resp.Response.Result.Message, "excluded from downscaling")
+			}
+
+			mockClient.AssertCalled(t, "GetNamespaceScope", "team-a", mock.Anything)
+		})
+	}
+}
+
+func mustParseDeployment(t *testing.T, input *admissionv1.AdmissionReview) scalable.Workload {
+	t.Helper()
+
+	workload, err := scalable.ParseWorkloadFromRawObject("deployment", input.Request.Object.Raw)
+	require.NoError(t, err)
+
+	return workload
 }

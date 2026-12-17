@@ -21,7 +21,12 @@ type downscalePolicies struct {
 
 // loadDownscalePolicies gets the DownscalePolicies for the current scan, if the feature is enabled.
 // Policies in excluded namespaces are ignored.
-func loadDownscalePolicies(client kubernetes.Client, config *runtimeConfiguration, ctx context.Context) *downscalePolicies {
+func loadDownscalePolicies(
+	client kubernetes.Client,
+	config *runtimeConfiguration,
+	namespaceScopes map[string]*values.NamespaceScope,
+	ctx context.Context,
+) *downscalePolicies {
 	if !config.DownscalePolicyEnabled {
 		return &downscalePolicies{enabled: false}
 	}
@@ -37,7 +42,14 @@ func loadDownscalePolicies(client kubernetes.Client, config *runtimeConfiguratio
 	included := make([]*policy.Policy, 0, len(policies))
 
 	for _, downscalePolicy := range policies {
-		if config.ExcludeNamespaces.CheckMatchesAny(downscalePolicy.Object.Namespace) {
+		namespace := downscalePolicy.Object.Namespace
+
+		var namespaceLabels map[string]string
+		if namespaceScope := namespaceScopes[namespace]; namespaceScope != nil {
+			namespaceLabels = namespaceScope.Labels
+		}
+
+		if config.ExcludeNamespaces.IsExcluded(namespace, namespaceLabels) {
 			continue
 		}
 

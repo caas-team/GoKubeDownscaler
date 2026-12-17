@@ -483,3 +483,11 @@ func (s Scopes) String() string {
 
 	return builder.String()
 }
+
+// NamespaceScope holds the scope parsed from a namespace's annotations and the namespace's labels.
+type NamespaceScope struct {
+	// Scope is the scope parsed from the namespace annotations.
+	Scope *Scope
+	// Labels are the labels of the namespace.
+	Labels map[string]string
+}

@@ -58,13 +58,40 @@ const (
 	applicationKind             = "Application"
 )
 
+// FilterScopeCandidates returns the workloads whose namespace scope is needed by FilterExcluded.
+// Workloads not matching includeLabels or whose namespace is excluded by name are dropped,
+// so their namespaces are never fetched. Namespace label selectors are not applied here,
+// as they require the namespace scope itself.
+func FilterScopeCandidates(
+	workloads []Workload,
+	includeLabels util.RegexList,
+	excludedNamespaces util.ExcludeNamespaceFilter,
+) []Workload {
+	candidates := make([]Workload, 0, len(workloads))
+
+	for _, workload := range workloads {
+		if !isMatchingLabels(workload, includeLabels) {
+			continue
+		}
+
+		if excludedNamespaces.Namespaces.CheckMatchesAny(workload.GetNamespace()) {
+			continue
+		}
+
+		candidates = append(candidates, workload)
+	}
+
+	return candidates
+}
+
 // FilterExcluded filters the workloads to match the includeLabels, excludedNamespaces and excludedWorkloads.
 func FilterExcluded(
 	workloads []Workload,
-	includeLabels,
-	excludedNamespaces,
-	excludedWorkloads util.RegexList,
+	includeLabels util.RegexList,
+	excludedNamespaces util.ExcludeNamespaceFilter,
+	excludedWorkloads util.ExcludeWorkloadFilter,
 	currentNamespaceToMetrics map[string]*metrics.NamespaceMetricsHolder,
+	namespaceScopes map[string]*values.NamespaceScope,
 	logger *slog.Logger,
 ) []Workload {
 	externallyScaled := getExternallyScaled(workloads)
@@ -100,7 +127,7 @@ func FilterExcluded(
 			continue
 		}
 
-		if isNamespaceExcluded(workload, excludedNamespaces) {
+		if isNamespaceExcluded(workload, namespaceScopes, excludedNamespaces) {
 			workloadLogger.With("decisionScope", filterDecisionScope).Debug(
 				"the workloads namespace is excluded, excluding it from being scanned",
 			)
@@ -288,28 +315,29 @@ func isMatchingLabels(workload Workload, includeLabels util.RegexList) bool {
 }
 
 // isNamespaceExcluded checks if the workloads namespace is excluded.
-func isNamespaceExcluded(workload Workload, excludedNamespaces util.RegexList) bool {
-	if excludedNamespaces == nil {
-		return false
+func isNamespaceExcluded(
+	workload Workload,
+	namespaceScopes map[string]*values.NamespaceScope,
+	excludedNamespaces util.ExcludeNamespaceFilter,
+) bool {
+	var namespaceLabels map[string]string
+	if namespaceScope := namespaceScopes[workload.GetNamespace()]; namespaceScope != nil {
+		namespaceLabels = namespaceScope.Labels
 	}
 
-	return excludedNamespaces.CheckMatchesAny(workload.GetNamespace())
+	return excludedNamespaces.IsExcluded(workload.GetNamespace(), namespaceLabels)
 }
 
-// isWorkloadExcluded checks if the workloads name is excluded.
+// isWorkloadExcluded checks if the workloads name or labels are excluded.
 func isWorkloadExcluded(
 	workload Workload,
-	excludedWorkloads util.RegexList,
+	excludedWorkloads util.ExcludeWorkloadFilter,
 ) bool {
 	if isManagedByOwnerReference(workload) {
 		return true
 	}
 
-	if excludedWorkloads == nil {
-		return false
-	}
-
-	return excludedWorkloads.CheckMatchesAny(workload.GetName())
+	return excludedWorkloads.IsExcluded(workload.GetName(), workload.GetLabels())
 }
 
 // isSupportedOwnerKind checks whether the owner kind is supported.
