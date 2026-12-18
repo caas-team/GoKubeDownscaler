@@ -10,12 +10,12 @@ require (
 	github.com/kedacore/keda/v2 v2.21.1
 	github.com/open-policy-agent/cert-controller v0.16.0
 	github.com/openkruise/kruise v1.9.3
-	github.com/prometheus-operator/prometheus-operator/pkg/apis/monitoring v0.95.2
-	github.com/prometheus-operator/prometheus-operator/pkg/client v0.95.2
+	github.com/prometheus-operator/prometheus-operator/pkg/apis/monitoring v0.96.0
+	github.com/prometheus-operator/prometheus-operator/pkg/client v0.96.0
 	github.com/prometheus/client_golang v1.25.0
 	github.com/stretchr/testify v1.12.1
 	github.com/wI2L/jsondiff v0.7.2
-	github.com/zalando-incubator/stackset-controller v1.4.149
+	github.com/zalando-incubator/stackset-controller v1.4.151
 	github.com/zalando/postgres-operator v1.15.1
 	go.uber.org/zap v1.28.0
 	k8s.io/api v0.37.4
@@ -201,7 +201,7 @@ require (
 	gopkg.in/inf.v0 v0.9.1 // indirect
 	gopkg.in/warnings.v0 v0.1.2 // indirect
 	gopkg.in/yaml.v2 v2.4.0 // indirect
-	k8s.io/apiextensions-apiserver v0.37.2 // indirect
+	k8s.io/apiextensions-apiserver v0.37.3 // indirect
 	k8s.io/cli-runtime v0.37.0 // indirect
 	k8s.io/component-helpers v0.37.0 // indirect
 	k8s.io/controller-manager v0.37.0 // indirect
