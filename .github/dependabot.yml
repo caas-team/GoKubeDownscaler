@@ -49,7 +49,9 @@ updates:
           - "minor"
           - "patch"
   - package-ecosystem: "docker"
-    directory: "/"
+    directories:
+      - "/build/admissioncontroller/"
+      - "/build/kubedownscaler/"
     schedule:
       interval: "daily"
     labels:
