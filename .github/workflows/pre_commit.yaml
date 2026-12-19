@@ -12,6 +12,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          repository: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
+          ref: ${{ github.event.pull_request.head.sha || github.ref }}
       - name: Setup Go environment
         uses: actions/setup-go@v7.1.0
         with:
@@ -55,7 +58,16 @@ jobs:
           fi
           echo "Found changes"
           git commit -m "chore: automatically push pre-commit changes"
-          git push
+          git push origin "HEAD:${TARGET_BRANCH}"
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        if: always()
+          TARGET_BRANCH: ${{ github.head_ref || github.ref_name }}
+        if: >-
+          always() &&
+          (
+            (github.event_name == 'push' && github.ref_type == 'branch') ||
+            (
+              github.event_name == 'pull_request' &&
+              github.event.pull_request.head.repo.full_name == github.repository
+            )
+          )
