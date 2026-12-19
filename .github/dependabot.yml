@@ -49,22 +49,9 @@ updates:
           - "minor"
           - "patch"
   - package-ecosystem: "docker"
-    directory: "/build/admissioncontroller/"
-    schedule:
-      interval: "daily"
-    labels:
-      - "housekeeping"
-    commit-message:
-      prefix: "chore"
-      include: "scope"
-    groups:
-      version-bump:
-        applies-to: version-updates
-        update-types:
-          - "minor"
-          - "patch"
-  - package-ecosystem: "docker"
-    directory: "/build/kubedownscaler/"
+    directories:
+      - "/build/admissioncontroller/"
+      - "/build/kubedownscaler/"
     schedule:
       interval: "daily"
     labels:
