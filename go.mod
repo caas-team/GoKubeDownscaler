@@ -5,9 +5,9 @@ go 1.27.5
 require (
 	github.com/argoproj/argo-cd/v3 v3.6.6
 	github.com/argoproj/argo-rollouts v1.11.0
+	github.com/evanphx/json-patch/v5 v5.9.11
 	github.com/fluxcd/helm-controller/api v1.7.3
 	github.com/fluxcd/kustomize-controller/api v1.10.3
-	github.com/evanphx/json-patch/v5 v5.9.11
 	github.com/kedacore/keda/v2 v2.21.1
 	github.com/open-policy-agent/cert-controller v0.16.0
 	github.com/openkruise/kruise v1.9.3
