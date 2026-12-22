@@ -16,6 +16,7 @@ import (
 	"github.com/caas-team/gokubedownscaler/internal/pkg/scalable"
 	"github.com/caas-team/gokubedownscaler/internal/pkg/util"
 	"github.com/caas-team/gokubedownscaler/internal/pkg/values"
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 	admissionv1 "k8s.io/api/admission/v1"
@@ -365,7 +366,7 @@ func TestEvaluateMutation(t *testing.T) {
 				t.Helper()
 				return newDeploymentRequestWithLabels(t, "default")
 			},
-			expectedMessage: "workload is excluded from downscaling",
+			expectedMessage: "workload is excluded from downscaling, externally managed",
 			expectedCode:    http.StatusAccepted,
 		},
 		{
@@ -581,6 +582,24 @@ func TestEvaluateMutationExcludeNamespaceSelector(t *testing.T) {
 			mockClient.AssertCalled(t, "GetNamespaceScope", "team-a", mock.Anything)
 		})
 	}
+}
+
+func TestEvaluateMutationScaledObjectsLookupFails(t *testing.T) {
+	t.Parallel()
+
+	mockClient := &MockClient{}
+	mockClient.On("GetScaledObjects", "team-a", mock.Anything).Return([]scalable.Workload{}, assert.AnError)
+
+	handler := newHandlerWithMocks(mockClient)
+
+	input, err := parseAdmissionReviewFromRequest(newDeploymentRequestWithLabels(t, "team-a"))
+	require.NoError(t, err)
+
+	resp, err := handler.evaluateWorkloadMutation(t.Context(), mustParseDeployment(t, input), input, false, slog.Default())
+	require.ErrorIs(t, err, assert.AnError)
+	require.True(t, resp.Response.Allowed)
+	require.Empty(t, resp.Response.Patch)
+	require.Contains(t, resp.Response.Result.Message, "failed to get scaledobjects from namespace")
 }
 
 func mustParseDeployment(t *testing.T, input *admissionv1.AdmissionReview) scalable.Workload {

@@ -184,6 +184,18 @@ Create defined permissions for the webhook to read DownscalePolicies
     - list
     - watch
 {{- end }}
+{{/*
+Create defined permissions for the webhook to check which workloads KEDA scales
+*/}}
+{{- define "go-kube-downscaler.webhookController.scaledObjects.permissions" -}}
+- apiGroups:
+    - keda.sh
+  resources:
+    - scaledobjects
+  verbs:
+    - get
+    - list
+{{- end }}
 {{- define "go-kube-downscaler.webhookController.clusterwide.permissions" -}}
 - apiGroups:
     - ""
