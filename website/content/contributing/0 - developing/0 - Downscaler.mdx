@@ -75,8 +75,86 @@ To test your code changes you should write or change existing tests to match you
 You can run all tests like this:
 
 ```bash
-go test ./...
+make test
 ```
+
+Run `make` on its own to list all the targets.
+
+### End-to-End Tests
+
+The end-to-end tests install the real operators and the downscaler on a local cluster.
+They scale each service down and back up, and check that it is healthy and still has its data.
+They also restart the operators, turn on the webhook for a while, and install the downscaler in other ways, such as for every namespace.
+They never scale anything outside their own namespaces, which all start with `downscaler-e2e`.
+
+You need [Docker](https://docs.docker.com/get-started/get-docker/), [kubectl](https://kubernetes.io/docs/tasks/tools/),
+[Helm](https://helm.sh/docs/intro/install/) and a local cluster.
+The tests use the `docker-desktop` cluster unless you choose another one.
+
+Run them with exactly one pod of each service, and with three pods of each:
+
+```bash
+make test-e2e-single
+make test-e2e-ha
+```
+
+The three pods of each service run on different nodes, so `make test-e2e-ha` needs a cluster with at least three worker nodes.
+It stops at the start if there are fewer.
+
+To run only some of the tests, such as the Redis ones:
+
+```bash
+make test-e2e-single GINKGO_FLAGS=--focus=Redis
+```
+
+To use a [kind](https://kind.sigs.k8s.io) cluster instead, add its context:
+
+```bash
+make test-e2e-single KUBE_CONTEXT=kind-my-cluster
+```
+
+To build everything and run every test, including the unit, chart and end-to-end tests:
+
+```bash
+make all
+```
+
+The end-to-end tests use [Ginkgo](https://onsi.github.io/ginkgo/).
+Every kind of service is tested at the same time, and so is every way to install the downscaler.
+Those last ones only run with one pod of each service.
+Each test prints its steps when it ends, with the node each pod starts on and the node it goes away from.
+Each run saves its report in `reports` and the downscaler's log in `test/e2e/results`.
+At the end it removes the services and the downscaler, but keeps the operators so the next run starts faster.
+
+To see each step as it happens, run the tests one by one, which takes longer:
+
+```bash
+make test-e2e-single E2E_PROCS=1
+```
+
+If a test takes longer than 3 minutes, Ginkgo prints a progress report that shows what it is waiting for.
+On macOS, press Ctrl-T to print one at any time.
+
+To stop a run, press Ctrl-C once and wait for it to clean up.
+If a run was killed before it finished cleaning up, remove what it left behind:
+
+```bash
+make clean-e2e
+```
+
+### Test Reports
+
+The unit, chart and end-to-end tests each save a report.
+To see the last ones together in your browser with [Allure](https://github.com/allure-framework/allure3), which needs [Node.js](https://nodejs.org):
+
+```bash
+make report
+```
+
+Press Ctrl-C to close the report.
+
+On GitHub, every test is listed on the summary page of the workflow run.
+The Allure report is under "Artifacts" on the same page.
 
 ## Compiling/Building
 
