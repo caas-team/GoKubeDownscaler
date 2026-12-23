@@ -171,8 +171,6 @@ Create defined permissions for the webhook clusterrole
     - patch
     - update
 {{- end }}
-<<<<<<< HEAD
-=======
 {{/*
 Create defined permissions for the webhook to read DownscalePolicies
 */}}
@@ -198,7 +196,6 @@ Create defined permissions for the webhook to check which workloads KEDA scales
     - get
     - list
 {{- end }}
->>>>>>> 83373b1 (fix: make the webhook's KEDA check work (#670))
 {{- define "go-kube-downscaler.webhookController.clusterwide.permissions" -}}
 - apiGroups:
     - ""
