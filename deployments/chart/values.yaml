@@ -8,10 +8,14 @@ image:
 
 imagePullSecrets: []
 
+# arguments are passed to the downscaler and, if enabled, the webhook. Only use flags that both accept.
+# Put flags that only the downscaler accepts, such as --interval, in extraArguments.
 arguments:
-#  - --interval=60
+#  - --dry-run=true
 
+# extraArguments are only passed to the downscaler
 extraArguments:
+#  - --interval=60s
 
 includedResources:
   - deployments
