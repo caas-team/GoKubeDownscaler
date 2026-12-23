@@ -1,0 +1,155 @@
+name: E2E tests (kind)
+
+# Runs test/e2e against a throwaway kind cluster. The suite installs
+# everything else it needs, so the workflow only provides the cluster and the
+# tools the suite calls: docker, kind, kubectl and helm.
+
+on:
+  workflow_dispatch:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    paths:
+      - ".github/workflows/e2e.yaml"
+      - ".github/kind/e2e-cluster.yaml"
+      - "api/**"
+      - "build/admissioncontroller/**"
+      - "build/kubedownscaler/**"
+      - "cmd/**"
+      - "deployments/chart/**"
+      - "internal/**"
+      - "test/e2e/**"
+      - "Makefile"
+      - "go.mod"
+      - "go.sum"
+  push:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/e2e.yaml"
+      - ".github/kind/e2e-cluster.yaml"
+      - "api/**"
+      - "build/admissioncontroller/**"
+      - "build/kubedownscaler/**"
+      - "cmd/**"
+      - "deployments/chart/**"
+      - "internal/**"
+      - "test/e2e/**"
+      - "Makefile"
+      - "go.mod"
+      - "go.sum"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  e2e:
+    name: e2e (${{ matrix.name }})
+    runs-on: ubuntu-latest
+    strategy:
+      # Let the others finish when one fails.
+      fail-fast: false
+      matrix:
+        include:
+          - { name: single, setup: single, tests: "!own-namespace" }
+          - { name: ha, setup: ha, tests: "" }
+          # The tests that install the downscaler in other ways.
+          - { name: installations, setup: single, tests: own-namespace }
+    timeout-minutes: 75
+    env:
+      # The suite only runs against a context named docker-desktop or kind-*.
+      KIND_CLUSTER: gkd-e2e
+      KUBE_CONTEXT: kind-gkd-e2e
+      # Empty builds the release Dockerfile, which nothing else checks before a release.
+      E2E_IMAGE_BUILD: ""
+      E2E_TIMEOUT: 60m
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Setup Go environment
+        uses: actions/setup-go@v7.1.0
+        with:
+          go-version-file: "go.mod"
+
+      - name: Set up Helm
+        uses: azure/setup-helm@v5
+
+      - name: Create kind cluster
+        uses: helm/kind-action@v1.15.1
+        with:
+          cluster_name: ${{ env.KIND_CLUSTER }}
+          config: .github/kind/e2e-cluster.yaml
+          wait: 120s
+
+      - name: Show cluster
+        run: |
+          kubectl config current-context
+          kubectl get nodes -o wide
+          kubectl get nodes -o custom-columns=NODE:.metadata.name,CPU:.status.allocatable.cpu,MEMORY:.status.allocatable.memory
+          kind version
+          helm version
+
+      - name: Vet e2e tests
+        run: go vet -tags e2e ./test/e2e/...
+
+      - name: Run e2e tests
+        run: make test-e2e-${{ matrix.setup }} GINKGO_FLAGS="--github-output --label-filter=${{ matrix.tests }}"
+
+      # Lists every test on the run's summary page. The step above already fails
+      # the job when a test does.
+      - name: Show test results
+        if: ${{ !cancelled() }}
+        uses: dorny/test-reporter@v3
+        with:
+          name: End-to-end tests (${{ matrix.name }})
+          path: reports/e2e-${{ matrix.setup }}.xml
+          reporter: java-junit
+          fail-on-error: false
+          fail-on-empty: false
+
+      - name: Make the report page
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        run: make report-page
+
+      - name: Upload the report page
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-report-${{ matrix.name }}
+          path: allure-report/index.html
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Collect cluster state
+        if: failure()
+        run: |
+          mkdir -p e2e-diagnostics
+          kubectl get all,pvc,events -A -o wide > e2e-diagnostics/resources.txt 2>&1 || true
+          kubectl -n downscaler-e2e get rabbitmqcluster,elasticsearch,redis,redisreplication,redissentinel,cluster.postgresql.cnpg.io,mongodbcommunity -o yaml \
+            > e2e-diagnostics/operator-resources.yaml 2>&1 || true
+          kubectl describe nodes > e2e-diagnostics/nodes.txt 2>&1 || true
+          kind export logs e2e-diagnostics/kind --name "$KIND_CLUSTER" || true
+
+      # The parts that explain most failures, so nobody has to download the files.
+      - name: Print cluster state
+        if: failure()
+        run: |
+          kubectl get pods -A -o wide || true
+          kubectl get events -A --field-selector type=Warning --sort-by=.lastTimestamp || true
+          kubectl -n downscaler logs deploy/gkd-go-kube-downscaler --tail=300 || true
+
+      - name: Upload e2e output
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-output-${{ matrix.name }}
+          path: |
+            reports/
+            test/e2e/results/
+            e2e-diagnostics/
+          if-no-files-found: ignore
+          retention-days: 14

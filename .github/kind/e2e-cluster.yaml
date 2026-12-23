@@ -1,0 +1,15 @@
+# kind cluster for .github/workflows/e2e.yaml.
+#
+# The HA setup keeps the three copies of each service on different nodes, so it
+# needs three workers. kind keeps ordinary pods off the control plane.
+#
+# A GitHub runner has 4 CPUs and every kind node reports all of them. Together the
+# operators and services ask for about that much, so one node would not have room
+# for the downscaler too. The containers barely use what they ask for.
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+nodes:
+  - role: control-plane
+  - role: worker
+  - role: worker
+  - role: worker
