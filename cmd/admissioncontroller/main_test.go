@@ -276,7 +276,7 @@ func TestServeValidateWorkloadsScaledByKeda(t *testing.T) {
 			require.NoError(t, err)
 
 			mockKubeClient := &MockClient{}
-			mockKubeClient.On("GetNamespaceScope", "default", mock.Anything).Return(&values.NamespaceScope{Scope: values.NewScope()}, nil)
+			mockKubeClient.On("GetNamespaceScope", "default", mock.Anything).Return(values.NewScope(), nil)
 			mockKubeClient.On("GetScaledObjects", "default", mock.Anything).Return([]scalable.Workload{scaledObject}, nil)
 
 			serverConfiguration := &serverConfig{
