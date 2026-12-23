@@ -48,6 +48,11 @@ func GetWorkloads(resource, namespace string, clientsets *Clientsets, ctx contex
 		"mongodbcommunities":       getMongoDBCommunities,
 		"cnpgclusters":             getCnpgClusters,
 		"mariadbs":                 getMariaDBs,
+		"rabbitmqclusters":         getRabbitmqClusters,
+		"elasticsearches":          getElasticsearches,
+		"redis":                    getRedis,
+		"redisreplications":        getRedisReplications,
+		"redissentinels":           getRedisSentinels,
 		"kustomizations":           getKustomization,
 		"kafkaconnects":            getKafkaConnects,
 		"kafkamirrormaker2s":       getKafkaMirrorMaker2s,
@@ -105,6 +110,11 @@ func ParseWorkloadFromRawObject(resource string, rawObject []byte) (Workload, er
 		"mongodbcommunity":        parseMongoDBCommunityFromBytes,
 		"cluster":                 parseCnpgClusterFromBytes,
 		"mariadb":                 parseMariaDBFromBytes,
+		"rabbitmqcluster":         parseRabbitmqClusterFromBytes,
+		"elasticsearch":           parseElasticsearchFromBytes,
+		"redis":                   parseRedisFromBytes,
+		"redisreplication":        parseRedisReplicationFromBytes,
+		"redissentinel":           parseRedisSentinelFromBytes,
 		"kustomization":           parseKustomizationFromBytes,
 		"kafkaconnect":            parseKafkaConnectFromBytes,
 		"kafkamirrormaker2":       parseKafkaMirrorMaker2FromBytes,
@@ -146,6 +156,20 @@ type PercentageWorkload interface {
 // of the scale-children scope setting.
 type MustScaleChildrenWorkload interface {
 	MustScaleChildren() bool
+}
+
+// upscaleReplicasResolver is implemented by a replicaScaledResource whose operator does not accept
+// every replica count when scaling up.
+type upscaleReplicasResolver interface {
+	// getUpscaleReplicas returns the replicas to scale up to, given the original replicas.
+	getUpscaleReplicas(originalReplicas int32, logger *slog.Logger) (int32, error)
+}
+
+// downscaleReplicasValidator is implemented by a valueScaledResource that only allows certain downscale
+// replicas, because its children are scaled to the same number.
+type downscaleReplicasValidator interface {
+	// validateDownscaleReplicas returns an error if the resource can't be scaled down to the given replicas.
+	validateDownscaleReplicas(downscaleReplicas values.Replicas) error
 }
 
 // MustScaleChildren reports whether workload's children must be scaled regardless of the

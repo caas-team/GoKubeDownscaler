@@ -560,6 +560,31 @@ func TestIsSupportedOwnerKind(t *testing.T) {
 			want: true,
 		},
 		{
+			name: "rabbitmq cluster is supported",
+			kind: rabbitmqClusterKind,
+			want: true,
+		},
+		{
+			name: "elasticsearch is supported",
+			kind: elasticsearchKind,
+			want: true,
+		},
+		{
+			name: "redis is supported",
+			kind: redisKind,
+			want: true,
+		},
+		{
+			name: "redis replication is supported",
+			kind: redisReplicationKind,
+			want: true,
+		},
+		{
+			name: "redis sentinel is supported",
+			kind: redisSentinelKind,
+			want: true,
+		},
+		{
 			name: "unknown kind is not supported",
 			kind: "SomeRandomKind",
 			want: false,

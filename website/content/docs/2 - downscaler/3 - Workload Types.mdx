@@ -111,6 +111,10 @@ automatically exclude the workloads the scaled objects are managing to avoid con
 
 Scales by setting the replica count to the [downscale replicas](ref:docs-values#downscale-replicas).
 
+A StatefulSet that belongs to another workload type on this page, such as a [RabbitmqCluster](#rabbitmqclusters), is left alone.
+To scale its pods, [include](ref:docs-runtime-configuration#include-resources) that workload type.
+If an upgrade adds a workload type you use, include it too, or the StatefulSets it owns are no longer scaled.
+
 ### Rollouts
 
 - id: Rollouts
@@ -251,6 +255,121 @@ Downscale replicas of 1 are refused for Galera as well.
 
 A MariaDB with replication enabled is never scaled below 2 replicas, for the same webhook reason; the downscaler refuses and logs instead.
 Scaling up is never refused.
+
+### RabbitmqClusters
+
+- id: rabbitmqclusters
+- resource: rabbitmqcluster.v1beta1.rabbitmq.com
+
+Scales by setting `spec.replicas` to the [downscale replicas](ref:docs-values#downscale-replicas).
+Requires the [RabbitMQ Cluster Operator](https://github.com/rabbitmq/cluster-operator) `>=2.16` (scaling to 0 was introduced in 2.16.0).
+
+The operator can stop a whole cluster, but it cannot remove only some of its nodes.
+If the downscale replicas would do that, the downscaler refuses and logs the reason.
+From 0, the operator only accepts the number of replicas the cluster had before.
+If someone changes `spec.replicas` while the cluster is scaled down, the downscaler restores the old number and logs a warning.
+Make the change again once the cluster is running.
+
+The downscaler also refuses when the operator would ignore the change.
+That happens when `spec.override.statefulSet.spec.replicas` is set,
+or when the cluster has the label `rabbitmq.com/pauseReconciliation: "true"`.
+If the label is added while the cluster is scaled down, the cluster only starts again once the label is removed.
+
+If a cluster with more than one node uses quorum queues, each pod waits to stop until enough other nodes are running.
+When all nodes stop at once, some pods can keep waiting until `spec.terminationGracePeriodSeconds` runs out, which is a week by default.
+Set a shorter time to limit this.
+Changing it restarts the pods, so do it while the cluster is not in use.
+
+If `spec.persistence.storage` is `0`, RabbitMQ keeps its data in the pod and loses it when scaled down.
+If `spec.override.statefulSet.spec.persistentVolumeClaimRetentionPolicy.whenScaled` is `Delete`,
+Kubernetes deletes the volumes when the cluster is scaled down, and the data with them.
+
+### Elasticsearches
+
+- id: elasticsearches
+- resource: elasticsearch.v1.elasticsearch.k8s.elastic.co
+
+Scales by setting the `eck.k8s.elastic.co/pause-orchestration` annotation to `"true"`, and to `"false"` on wake.
+The [ECK operator](https://github.com/elastic/cloud-on-k8s) then leaves the StatefulSets of that Elasticsearch alone.
+That does not stop its pods, so the downscaler also scales those StatefulSets to 0.
+It does this whatever [scale-children](ref:docs-values#scale-children) is set to.
+It can only be scaled down to 0, so any other [downscale replicas](ref:docs-values#downscale-replicas) are refused and the reason is logged.
+If the annotation was already `"true"`, it stays that way on wake.
+The chart adds the permissions for those StatefulSets when `elasticsearches` is in `includedResources`.
+Requires the ECK operator `>=3.5`.
+Older versions ignore the annotation and can scale the StatefulSets back up.
+
+When all nodes stop at once, a pod can take up to 3 minutes to stop, which is the default `terminationGracePeriodSeconds` of the ECK operator.
+If Elasticsearch is scaled up during that time, that pod only starts again once it has stopped.
+
+Do not lower the `count` of a node set, or rename or remove a node set, while Elasticsearch is scaled down.
+On wake, the operator can delete the volumes of those nodes before their data is moved to other nodes.
+Make the change once Elasticsearch is running.
+
+If a node set uses an `emptyDir` for its `elasticsearch-data` volume, Elasticsearch keeps its data in the pod and loses it when scaled down.
+
+### Redis
+
+- id: redis
+- resource: redis.v1beta2.redis.redis.opstreelabs.in
+
+A single Redis server.
+Scales by setting the `redis.opstreelabs.in/skip-reconcile` annotation to `"true"`, and removes it on wake.
+The [redis-operator](https://github.com/OT-CONTAINER-KIT/redis-operator) then leaves that Redis alone.
+That does not stop its pod, so the downscaler also scales its StatefulSet to 0.
+It does this whatever [scale-children](ref:docs-values#scale-children) is set to.
+It can only be scaled down to 0, so any other [downscale replicas](ref:docs-values#downscale-replicas) are refused and the reason is logged.
+If the annotation was already `"true"`, it stays that way on wake.
+The chart adds the permissions for that StatefulSet when `redis` is in `includedResources`.
+Requires the redis-operator `>=0.18`.
+
+The notes under [RedisReplications](#redisreplications) about restarts, losing data and pods starting again also apply here.
+
+### RedisReplications
+
+- id: redisreplications
+- resource: redisreplication.v1beta2.redis.redis.opstreelabs.in
+
+Scales by setting the `redisreplication.opstreelabs.in/skip-reconcile` annotation to `"true"`, and removes it on wake.
+The [redis-operator](https://github.com/OT-CONTAINER-KIT/redis-operator) then leaves that RedisReplication alone.
+That does not stop its pods, so the downscaler also scales its StatefulSets to 0.
+It does this whatever [scale-children](ref:docs-values#scale-children) is set to.
+This includes the Sentinel StatefulSet if `spec.sentinel` is set.
+It can only be scaled down to 0, so any other [downscale replicas](ref:docs-values#downscale-replicas) are refused and the reason is logged.
+If the annotation was already `"true"`, it stays that way on wake.
+The chart adds the permissions for those StatefulSets when `redisreplications` is in `includedResources`.
+Requires the redis-operator `>=0.18`.
+
+The operator copies the annotations of a RedisReplication to its Redis pods, so changing one restarts them.
+This includes `downscaler/` annotations set directly on the RedisReplication.
+To avoid the restart, set them on the namespace, or list them in `spec.kubernetesConfig.ignoreAnnotations`.
+
+Without `spec.storage.volumeClaimTemplate`, Redis normally keeps its data in the pod and loses it when scaled down.
+If `spec.kubernetesConfig.persistentVolumeClaimRetentionPolicy.whenScaled` is `Delete`,
+Kubernetes deletes the volumes when the RedisReplication is scaled down, and the data with them.
+
+If the operator is in the middle of an update when a RedisReplication is scaled down, it can start the pods again once.
+The next scan scales them back down.
+
+### RedisSentinels
+
+- id: redissentinels
+- resource: redissentinel.v1beta2.redis.redis.opstreelabs.in
+
+Scales by setting the `redissentinel.opstreelabs.in/skip-reconcile` annotation to `"true"`, and removes it on wake.
+The [redis-operator](https://github.com/OT-CONTAINER-KIT/redis-operator) then leaves that RedisSentinel alone.
+That does not stop its pods, so the downscaler also scales its StatefulSet to 0.
+It does this whatever [scale-children](ref:docs-values#scale-children) is set to.
+It can only be scaled down to 0, so any other [downscale replicas](ref:docs-values#downscale-replicas) are refused and the reason is logged.
+If the annotation was already `"true"`, it stays that way on wake.
+The chart adds the permissions for that StatefulSet when `redissentinels` is in `includedResources`.
+Requires the redis-operator `>=0.18`.
+
+The notes under [RedisReplications](#redisreplications) about restarts and pods starting again also apply here.
+
+If the RedisReplication has only one pod, set `spec.redisSentinelConfig.resolveHostnames` to `"yes"`.
+Otherwise, when its settings change during downtime, Redis can restart just after the wake, and Sentinel may keep pointing at its old address.
+Turning this on restarts the Redis and Sentinel pods once.
 
 ### Kustomizations
 

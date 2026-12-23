@@ -1,0 +1,73 @@
+suite: data service resources
+templates:
+  - clusterrole.yaml
+tests:
+  - it: lets the downscaler scale rabbitmqclusters without access to statefulsets
+    set:
+      includedResources: [rabbitmqclusters]
+    documentIndex: 0
+    asserts:
+      - contains:
+          path: rules
+          content: { apiGroups: [rabbitmq.com], resources: [rabbitmqclusters], verbs: [get, list, update] }
+      - notContains:
+          path: rules
+          content: { apiGroups: [apps], resources: [statefulsets], verbs: [get, list, update] }
+
+  - it: lets the downscaler scale elasticsearches
+    set:
+      includedResources: [elasticsearches]
+    documentIndex: 0
+    asserts:
+      - contains:
+          path: rules
+          content: { apiGroups: [elasticsearch.k8s.elastic.co], resources: [elasticsearches], verbs: [get, list, update] }
+      - contains:
+          path: rules
+          content: { apiGroups: [apps], resources: [statefulsets], verbs: [get, list, update] }
+
+  - it: lets the downscaler scale redis
+    set:
+      includedResources: [redis]
+    documentIndex: 0
+    asserts:
+      - contains:
+          path: rules
+          content: { apiGroups: [redis.redis.opstreelabs.in], resources: [redis], verbs: [get, list, update] }
+      - contains:
+          path: rules
+          content: { apiGroups: [apps], resources: [statefulsets], verbs: [get, list, update] }
+
+  - it: lets the downscaler scale redisreplications
+    set:
+      includedResources: [redisreplications]
+    documentIndex: 0
+    asserts:
+      - contains:
+          path: rules
+          content: { apiGroups: [redis.redis.opstreelabs.in], resources: [redisreplications], verbs: [get, list, update] }
+      - contains:
+          path: rules
+          content: { apiGroups: [apps], resources: [statefulsets], verbs: [get, list, update] }
+
+  - it: lets the downscaler scale redissentinels
+    set:
+      includedResources: [redissentinels]
+    documentIndex: 0
+    asserts:
+      - contains:
+          path: rules
+          content: { apiGroups: [redis.redis.opstreelabs.in], resources: [redissentinels], verbs: [get, list, update] }
+      - contains:
+          path: rules
+          content: { apiGroups: [apps], resources: [statefulsets], verbs: [get, list, update] }
+
+  - it: adds the statefulsets rule only once
+    set:
+      includedResources: [statefulsets, elasticsearches, redis, redisreplications, redissentinels]
+    documentIndex: 0
+    asserts:
+      - contains:
+          path: rules
+          content: { apiGroups: [apps], resources: [statefulsets], verbs: [get, list, update] }
+          count: 1

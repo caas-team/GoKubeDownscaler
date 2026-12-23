@@ -1,6 +1,7 @@
 package scalable
 
 import (
+	"context"
 	"errors"
 	"testing"
 
@@ -261,4 +262,15 @@ func TestValueScaledWorkload_ScaleUp(t *testing.T) {
 			assert.ErrorAs(t, err, &unsetErr)
 		})
 	}
+}
+
+func TestValueScaledWorkload_WithoutChildren(t *testing.T) {
+	t.Parallel()
+
+	workload := &valueScaledWorkload{newTestCnpgCluster("off")}
+	assert.False(t, MustScaleChildren(workload))
+
+	children, err := workload.GetChildren(context.Background(), nil)
+	require.NoError(t, err)
+	assert.Empty(t, children)
 }
