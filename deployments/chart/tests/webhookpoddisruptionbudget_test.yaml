@@ -1,0 +1,39 @@
+suite: webhook pod disruption budget
+templates:
+  - webhookpoddisruptionbudget.yaml
+tests:
+  - it: is not created when the webhook is off
+    set:
+      webhookController.enabled: false
+      webhookController.podDisruptionBudget.minAvailable: 1
+    asserts:
+      - hasDocuments: { count: 0 }
+
+  - it: is not created with maxUnavailable when the webhook is off
+    set:
+      webhookController.enabled: false
+      webhookController.podDisruptionBudget.maxUnavailable: 1
+    asserts:
+      - hasDocuments: { count: 0 }
+
+  - it: is not created when no budget is set
+    set:
+      webhookController.enabled: true
+    asserts:
+      - hasDocuments: { count: 0 }
+
+  - it: uses minAvailable when the webhook is on
+    set:
+      webhookController.enabled: true
+      webhookController.podDisruptionBudget.minAvailable: 1
+    asserts:
+      - hasDocuments: { count: 1 }
+      - equal: { path: spec.minAvailable, value: 1 }
+
+  - it: uses maxUnavailable when the webhook is on
+    set:
+      webhookController.enabled: true
+      webhookController.podDisruptionBudget.maxUnavailable: 1
+    asserts:
+      - hasDocuments: { count: 1 }
+      - equal: { path: spec.maxUnavailable, value: 1 }
