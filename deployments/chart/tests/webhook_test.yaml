@@ -1,0 +1,42 @@
+suite: webhook
+templates:
+  - webhookdeployment.yaml
+  - webhookservice.yaml
+  - mutatingwebhookconfiguration.yaml
+  - configmap.yaml # the deployment reads it for its checksum
+tests:
+  - it: is off by default
+    templates:
+      - webhookdeployment.yaml
+      - webhookservice.yaml
+      - mutatingwebhookconfiguration.yaml
+    asserts:
+      - hasDocuments: { count: 0 }
+
+  - it: is created when enabled
+    templates:
+      - webhookdeployment.yaml
+      - webhookservice.yaml
+      - mutatingwebhookconfiguration.yaml
+    set:
+      webhookController.enabled: true
+    asserts:
+      - hasDocuments: { count: 1 }
+
+  - it: gets arguments but not extraArguments
+    template: webhookdeployment.yaml
+    set:
+      webhookController.enabled: true
+      webhookController.extraArguments: [--debug]
+      arguments: [--dry-run=true]
+      extraArguments: [--interval=60s]
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].args
+          content: --dry-run=true
+      - contains:
+          path: spec.template.spec.containers[0].args
+          content: --debug
+      - notContains:
+          path: spec.template.spec.containers[0].args
+          content: --interval=60s
