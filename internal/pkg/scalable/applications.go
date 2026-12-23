@@ -61,12 +61,12 @@ func (a *application) Reget(clientsets *Clientsets, ctx context.Context) error {
 
 // LogUpscaleSuccessful logs the selfHeal transition for an upscale.
 func (a *application) logUpscaleSuccessful(summary *scalingSummary, dryRun bool, logger *slog.Logger) {
-	logWorkloadScalingMessage("suspended", "selfHeal", a, summary, dryRun, logger)
+	logWorkloadScalingMessage("unsuspended", "selfHeal", a, summary, dryRun, logger)
 }
 
 // LogDownscaleSuccessful logs the selfHeal transition for a downscale.
 func (a *application) logDownscaleSuccessful(summary *scalingSummary, dryRun bool, logger *slog.Logger) {
-	logWorkloadScalingMessage("unsuspended", "selfHeal", a, summary, dryRun, logger)
+	logWorkloadScalingMessage("suspended", "selfHeal", a, summary, dryRun, logger)
 }
 
 // getSavedResourcesRequests calculates the total saved resources requests when downscaling the Application.

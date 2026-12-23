@@ -1,10 +1,16 @@
 package scalable
 
 import (
+	"bytes"
 	"context"
+	"log/slog"
 	"testing"
 
+	argocd "github.com/argoproj/argo-cd/v3/pkg/apis/application/v1alpha1"
 	"github.com/caas-team/gokubedownscaler/internal/pkg/values"
+	helmv2 "github.com/fluxcd/helm-controller/api/v2"
+	kustomize "github.com/fluxcd/kustomize-controller/api/v1"
+	kruisev1beta1 "github.com/openkruise/kruise/apis/apps/v1beta1"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	batch "k8s.io/api/batch/v1"
@@ -251,6 +257,42 @@ func TestCronJobGetChildren(t *testing.T) {
 				require.NotNil(t, cronJob.GetChildren)
 				require.Len(t, cronJob.Status.Active, test.wantChildCount)
 			}
+		})
+	}
+}
+
+func TestSuspendScaledWorkload_LogMessages(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name     string
+		resource suspendScaledResource
+	}{
+		{name: "advancedCronJob", resource: &advancedCronJob{&kruisev1beta1.AdvancedCronJob{}}},
+		{name: "application", resource: &application{&argocd.Application{}}},
+		{name: "broadcastJob", resource: &broadcastJob{&kruisev1beta1.BroadcastJob{}}},
+		{name: "cronJob", resource: &cronJob{&batch.CronJob{}}},
+		{name: "helmRelease", resource: &helmRelease{&helmv2.HelmRelease{}}},
+		{name: "job", resource: &job{&batch.Job{}}},
+		{name: "kustomization", resource: &kustomization{&kustomize.Kustomization{}}},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			var output bytes.Buffer
+
+			logger := slog.New(slog.NewTextHandler(&output, nil))
+			workload := &suspendScaledWorkload{test.resource}
+
+			workload.LogDownscaleSuccessful(&scalingSummary{}, false, logger)
+			assert.Contains(t, output.String(), `msg="successfully suspended workload"`)
+
+			output.Reset()
+
+			workload.LogUpscaleSuccessful(&scalingSummary{}, false, logger)
+			assert.Contains(t, output.String(), `msg="successfully unsuspended workload"`)
 		})
 	}
 }
