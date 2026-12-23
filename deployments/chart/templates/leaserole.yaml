@@ -1,4 +1,9 @@
-{{- if include "go-kube-downscaler.leaderElection" . -}}
+{{- /*
+The leaderElection helper returns the text "true" or "false", so compare it with "true".
+Also create the role when -leader-election or --leader-election is set by hand in arguments or extraArguments.
+*/ -}}
+{{- $arguments := concat (.Values.arguments | default list) (.Values.extraArguments | default list) -}}
+{{- if or (eq (include "go-kube-downscaler.leaderElection" .) "true") (contains "-leader-election" (toJson $arguments)) -}}
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata:
