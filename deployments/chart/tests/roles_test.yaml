@@ -1,0 +1,33 @@
+suite: downscaler roles
+templates:
+  - clusterrole.yaml
+  - role.yaml
+tests:
+  - it: uses a ClusterRole by default
+    asserts:
+      - containsDocument: { kind: ClusterRole, apiVersion: rbac.authorization.k8s.io/v1, any: true }
+        template: clusterrole.yaml
+        documentIndex: 0
+      - hasDocuments: { count: 0 }
+        template: role.yaml
+
+  - it: uses a Role in each constrained namespace
+    set:
+      constrainedNamespaces: [team-a, team-b]
+    asserts:
+      - hasDocuments: { count: 0 }
+        template: clusterrole.yaml
+      - hasDocuments: { count: 4 }
+        template: role.yaml
+      - isKind: { of: Role }
+        template: role.yaml
+        documentIndex: 0
+      - equal: { path: metadata.namespace, value: team-a }
+        template: role.yaml
+        documentIndex: 0
+      - isKind: { of: Role }
+        template: role.yaml
+        documentIndex: 2
+      - equal: { path: metadata.namespace, value: team-b }
+        template: role.yaml
+        documentIndex: 2

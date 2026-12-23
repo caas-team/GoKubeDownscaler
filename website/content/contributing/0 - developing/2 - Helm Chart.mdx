@@ -211,6 +211,32 @@ data:
   day: saturday
 ```
 
+## Testing the Chart
+
+The chart is tested with [helm-unittest](https://github.com/helm-unittest/helm-unittest),
+which renders the templates and checks the result.
+It doesn't need a cluster.
+
+Install the plugin once:
+
+```bash
+helm plugin install https://github.com/helm-unittest/helm-unittest --version v1.3.0
+```
+
+If you use Helm 4, add `--verify=false`, because Helm can't verify plugins installed from a Git URL.
+
+Then lint and test the chart:
+
+```bash
+helm lint --strict ./deployments/chart
+helm unittest ./deployments/chart
+```
+
+The tests are in `./deployments/chart/tests`.
+When you change how a template behaves, add or update a test for it there.
+
+The same commands run on pull requests that change the chart.
+
 ## Bumping Version Numbers
 
 After you have made changes to the Helm chart and want to release a new version you should bump the version number of the chart.

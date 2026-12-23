@@ -1,0 +1,52 @@
+suite: downscaler deployment
+templates:
+  - deployment.yaml
+  - configmap.yaml
+tests:
+  - it: runs one replica without leader election by default
+    template: deployment.yaml
+    asserts:
+      - equal: { path: spec.replicas, value: 1 }
+      - notContains:
+          path: spec.template.spec.containers[0].args
+          content: --leader-election
+
+  - it: turns on leader election with more than one replica
+    template: deployment.yaml
+    set:
+      replicaCount: 2
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].args
+          content: --leader-election
+
+  - it: passes the included resources as one argument
+    template: deployment.yaml
+    set:
+      includedResources: [deployments, statefulsets]
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].args
+          content: --include-resources=deployments,statefulsets
+
+  - it: passes both arguments and extraArguments
+    template: deployment.yaml
+    set:
+      arguments: [--dry-run=true]
+      extraArguments: [--interval=60s]
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].args
+          content: --dry-run=true
+      - contains:
+          path: spec.template.spec.containers[0].args
+          content: --interval=60s
+
+  - it: turns on metrics
+    template: deployment.yaml
+    set:
+      metrics.enabled: true
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].args
+          content: --metrics
