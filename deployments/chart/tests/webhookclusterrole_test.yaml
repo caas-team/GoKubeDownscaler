@@ -1,0 +1,23 @@
+suite: webhook cluster role
+templates:
+  - webhookclusterrole.yaml
+tests:
+  - it: lets the webhook list namespaces without cert-manager
+    set:
+      webhookController.enabled: true
+      webhookController.certManager.enabled: false
+    asserts:
+      - contains:
+          path: rules
+          content: { apiGroups: [""], resources: [namespaces], verbs: [get, list] }
+        documentIndex: 0
+
+  - it: lets the webhook list namespaces with cert-manager
+    set:
+      webhookController.enabled: true
+      webhookController.certManager.enabled: true
+    asserts:
+      - contains:
+          path: rules
+          content: { apiGroups: [""], resources: [namespaces], verbs: [get, list] }
+        documentIndex: 0

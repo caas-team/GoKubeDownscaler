@@ -153,6 +153,7 @@ Create defined permissions for the webhook clusterrole
     - namespaces
   verbs:
     - get
+    - list
 - apiGroups:
     - admissionregistration.k8s.io
   resources:
