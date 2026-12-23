@@ -1,4 +1,4 @@
-{{- if or .Values.webhookController.podDisruptionBudget.minAvailable .Values.webhookController.podDisruptionBudget.maxUnavailable }}
+{{- if and .Values.webhookController.enabled (or .Values.webhookController.podDisruptionBudget.minAvailable .Values.webhookController.podDisruptionBudget.maxUnavailable) }}
 apiVersion: policy/v1
 kind: PodDisruptionBudget
 metadata:
