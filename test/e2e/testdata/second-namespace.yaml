@@ -1,0 +1,26 @@
+# A second namespace whose schedule can't be read, for the tests of a downscaler
+# that watches every namespace. The label lets the cleanup remove it.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: downscaler-e2e-second
+  labels:
+    e2e.downscaler/created-by: e2e
+  annotations:
+    downscaler/downtime: every evening
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web-second
+  namespace: downscaler-e2e-second
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: web-second } }
+  template:
+    metadata: { labels: { app: web-second } }
+    spec:
+      containers:
+        - name: web
+          image: nginx:1.29
+          resources: { requests: { cpu: 10m, memory: 16Mi } }

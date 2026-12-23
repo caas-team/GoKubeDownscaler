@@ -6,3 +6,9 @@ website/build
 website/.docusaurus
 mise.toml
 mise.lock
+
+# test output
+/reports/
+/allure-report/
+test/e2e/results/
+test/e2e/e2e.test

@@ -1,0 +1,49 @@
+# Services the tests create during downtime, with one pod each in both profiles.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web-late
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: web-late } }
+  template:
+    metadata: { labels: { app: web-late } }
+    spec:
+      containers:
+        - name: web
+          image: nginx:1.29
+          resources: { requests: { cpu: 10m, memory: 16Mi } }
+---
+# Its schedule can't be read, so the downscaler has to leave this one alone.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web-typo
+  annotations:
+    downscaler/downtime: every evening
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: web-typo } }
+  template:
+    metadata: { labels: { app: web-typo } }
+    spec:
+      containers:
+        - name: web
+          image: nginx:1.29
+          resources: { requests: { cpu: 10m, memory: 16Mi } }
+---
+apiVersion: redis.redis.opstreelabs.in/v1beta2
+kind: Redis
+metadata:
+  name: redis-late
+spec:
+  podSecurityContext: { runAsUser: 1000, fsGroup: 1000 }
+  kubernetesConfig:
+    image: quay.io/opstree/redis:v8.2.9
+    resources:
+      requests: { cpu: 50m, memory: 64Mi }
+  storage:
+    volumeClaimTemplate:
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources: { requests: { storage: 1Gi } }
