@@ -52,6 +52,19 @@ func (b *broadcastJob) getSuspend() (currentValue, targetDownscaleState values.R
 	return currentValue, targetDownscaleState
 }
 
+<<<<<<< HEAD
+=======
+// logUpscaleSuccessful logs the paused transition for an upscale.
+func (b *broadcastJob) logUpscaleSuccessful(summary *scalingSummary, dryRun bool, logger *slog.Logger) {
+	logWorkloadScalingMessage("unsuspended", "paused", b, summary, dryRun, logger)
+}
+
+// logDownscaleSuccessful logs the paused transition for a downscale.
+func (b *broadcastJob) logDownscaleSuccessful(summary *scalingSummary, dryRun bool, logger *slog.Logger) {
+	logWorkloadScalingMessage("suspended", "paused", b, summary, dryRun, logger)
+}
+
+>>>>>>> 1c9450e (fix: swap the suspend log messages of jobs and applications (#678))
 // setSuspend sets the value of the paused field on the BroadcastJob.
 func (b *broadcastJob) setSuspend(suspend bool) {
 	b.Spec.Paused = suspend
