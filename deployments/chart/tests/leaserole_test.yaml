@@ -1,0 +1,63 @@
+suite: lease role
+templates:
+  - leaserole.yaml
+tests:
+  - it: is not created with one replica
+    asserts:
+      - hasDocuments: { count: 0 }
+
+  - it: is created with more than one replica
+    set:
+      replicaCount: 2
+    asserts:
+      - hasDocuments: { count: 2 }
+      - isKind: { of: Role }
+        documentIndex: 0
+      - isKind: { of: RoleBinding }
+        documentIndex: 1
+
+  - it: is created when leader election is turned on in arguments
+    set:
+      arguments: [--leader-election]
+    asserts:
+      - hasDocuments: { count: 2 }
+
+  - it: is created when leader election is turned on in extraArguments
+    set:
+      extraArguments: [--leader-election=true]
+    asserts:
+      - hasDocuments: { count: 2 }
+
+  - it: is created when the flag is written with one dash
+    set:
+      extraArguments: [-leader-election]
+    asserts:
+      - hasDocuments: { count: 2 }
+
+  - it: is not created when the argument lists are empty
+    set:
+      arguments: []
+      extraArguments: []
+    asserts:
+      - hasDocuments: { count: 0 }
+
+  - it: is not created for other arguments
+    set:
+      arguments: [--dry-run=true]
+      extraArguments: [--interval=60s]
+    asserts:
+      - hasDocuments: { count: 0 }
+
+  - it: is not created when only the webhook has more than one replica
+    set:
+      webhookController.enabled: true
+      webhookController.replicaCount: 3
+    asserts:
+      - hasDocuments: { count: 0 }
+
+  # the template only looks for the flag, not its value; the extra role does no harm
+  - it: is still created when the flag is set to false
+    set:
+      extraArguments: [--leader-election=false]
+    asserts:
+      - hasDocuments: { count: 2 }
