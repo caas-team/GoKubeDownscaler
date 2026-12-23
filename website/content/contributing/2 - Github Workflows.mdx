@@ -25,6 +25,18 @@ Info:
 - File: `auto_assign_author.yaml`
 - Runs on: pull_request.opened, pull_request.reopened
 
+## Chart Test
+
+This workflow lints and tests the Helm chart when it changes.
+
+The workflow installs Helm and the helm-unittest plugin,
+then runs `helm lint` and [the chart tests](ref:contributing-developing-helm-chart#testing-the-chart).
+
+Info:
+
+- File: `chart_test.yaml`
+- Runs on: push.branches == main and pull_request, when `deployments/chart/**` or the workflow file changes
+
 ## Check for Release
 
 This workflow stops a pull request which when merged would result in a new release from being merged automatically.
