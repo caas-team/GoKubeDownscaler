@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"net/http"
 	"os"
+	"strings"
 	"time"
 	_ "time/tzdata"
 
@@ -271,10 +272,12 @@ func cleanDeletedNamespaceMetrics(ctx context.Context, config *serverConfig, cli
 	}
 }
 
+// toSet turns the resource names into a set. It lowercases them, as the downscaler does,
+// so the case used in --include-resources doesn't matter.
 func toSet(items []string) map[string]struct{} {
 	m := make(map[string]struct{}, len(items))
 	for _, item := range items {
-		m[item] = struct{}{}
+		m[strings.ToLower(item)] = struct{}{}
 	}
 
 	return m
