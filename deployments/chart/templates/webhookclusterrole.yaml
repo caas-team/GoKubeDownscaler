@@ -9,9 +9,6 @@ rules:
 {{- else }}
 {{ include "go-kube-downscaler.webhookController.clusterwide.permissions" . }}
 {{- end }}
-{{- if .Values.downscalePolicy.enabled }}
-{{ include "go-kube-downscaler.webhookController.downscalePolicy.permissions" . }}
-{{- end }}
 {{- if has "scaledobjects" .Values.includedResources }}
 {{ include "go-kube-downscaler.webhookController.scaledObjects.permissions" . }}
 {{- end }}
