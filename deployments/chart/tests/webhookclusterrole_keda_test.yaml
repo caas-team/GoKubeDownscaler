@@ -1,0 +1,34 @@
+suite: webhook permissions for KEDA
+templates:
+  - webhookclusterrole.yaml
+tests:
+  - it: lets the webhook list scaledobjects when they are included
+    set:
+      webhookController.enabled: true
+      includedResources: [deployments, scaledobjects]
+    asserts:
+      - contains:
+          path: rules
+          content: { apiGroups: [keda.sh], resources: [scaledobjects], verbs: [get, list] }
+        documentIndex: 0
+
+  - it: lets the webhook list scaledobjects with cert-manager
+    set:
+      webhookController.enabled: true
+      webhookController.certManager.enabled: true
+      includedResources: [deployments, scaledobjects]
+    asserts:
+      - contains:
+          path: rules
+          content: { apiGroups: [keda.sh], resources: [scaledobjects], verbs: [get, list] }
+        documentIndex: 0
+
+  - it: doesn't add the permission when scaledobjects are not included
+    set:
+      webhookController.enabled: true
+      includedResources: [deployments]
+    asserts:
+      - notContains:
+          path: rules
+          content: { apiGroups: [keda.sh], resources: [scaledobjects], verbs: [get, list] }
+        documentIndex: 0

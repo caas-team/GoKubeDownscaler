@@ -97,13 +97,24 @@ func TestServerConfigInitialization(t *testing.T) {
 func TestToSetFunction(t *testing.T) {
 	t.Parallel()
 
-	inputSlice := []string{"a", "b", "c"}
-	resultSet := toSet(inputSlice)
+	tests := []struct {
+		name  string
+		items []string
+		want  map[string]struct{}
+	}{
+		{"no items", nil, map[string]struct{}{}},
+		{"lowercase", []string{"a", "b", "c"}, map[string]struct{}{"a": {}, "b": {}, "c": {}}},
+		{"mixed case", []string{"ScaledObjects", "Deployments"}, map[string]struct{}{"scaledobjects": {}, "deployments": {}}},
+		{"same name in different case", []string{"Deployments", "deployments"}, map[string]struct{}{"deployments": {}}},
+	}
 
-	require.Len(t, resultSet, 3)
-	require.Contains(t, resultSet, "a")
-	require.Contains(t, resultSet, "b")
-	require.Contains(t, resultSet, "c")
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			require.Equal(t, test.want, toSet(test.items))
+		})
+	}
 }
 
 func buildBadContentTypeRequest(t *testing.T) *http.Request {
@@ -234,6 +245,58 @@ func TestServeValidateWorkloads(t *testing.T) {
 				require.NotNil(t, admissionResponse.Response)
 				require.True(t, admissionResponse.Response.Allowed)
 			}
+		})
+	}
+}
+
+func TestServeValidateWorkloadsScaledByKeda(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name             string
+		includeResources []string
+		wantMessage      string
+		wantLookups      int
+	}{
+		{"scaledobjects included", []string{"deployments", "scaledobjects"}, "externally managed", 1},
+		{"scaledobjects included in mixed case", []string{"Deployments", "ScaledObjects"}, "externally managed", 1},
+		{"scaledobjects not included", []string{"deployments"}, "scaling configuration is not set", 0},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			scaledObject, err := scalable.ParseWorkloadFromRawObject("scaledobject", []byte(`{
+				"apiVersion":"keda.sh/v1alpha1",
+				"kind":"ScaledObject",
+				"metadata":{"name":"test-scaledobject","namespace":"default"},
+				"spec":{"scaleTargetRef":{"name":"test-deploy"}}
+			}`))
+			require.NoError(t, err)
+
+			mockKubeClient := &MockClient{}
+			mockKubeClient.On("GetNamespaceScope", "default", mock.Anything).Return(values.NewScope(), nil)
+			mockKubeClient.On("GetScaledObjects", "default", mock.Anything).Return([]scalable.Workload{scaledObject}, nil)
+
+			serverConfiguration := &serverConfig{
+				client:               mockKubeClient,
+				clientNoDryRun:       mockKubeClient,
+				scopeCli:             values.NewScope(),
+				scopeEnv:             values.NewScope(),
+				scopeDefault:         values.GetDefaultScope(),
+				config:               &runtimeConfiguration{},
+				includedResourcesSet: toSet(test.includeResources),
+			}
+
+			responseRecorder := httptest.NewRecorder()
+			serverConfiguration.serveValidateWorkloads(responseRecorder, buildValidDeploymentRequest(t))
+
+			var admissionResponse admissionv1.AdmissionReview
+			require.NoError(t, json.Unmarshal(responseRecorder.Body.Bytes(), &admissionResponse))
+			require.True(t, admissionResponse.Response.Allowed)
+			require.Contains(t, admissionResponse.Response.Result.Message, test.wantMessage)
+			mockKubeClient.AssertNumberOfCalls(t, "GetScaledObjects", test.wantLookups)
 		})
 	}
 }
