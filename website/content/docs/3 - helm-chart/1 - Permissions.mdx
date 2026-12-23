@@ -65,6 +65,10 @@ These resources can be:
 - Ingresses
 - Gateways
 
+If the webhook controller is enabled and `includedResources` contains `scaledobjects`,
+the webhook also gets `get` and `list` permissions on `scaledobjects`.
+It needs them to skip workloads that KEDA scales.
+
 ## Special Permissions For GatewayClass and IngressClass
 
 When the GoKubeDownscaler is configured to scale `Gateway` or `Ingress` resources,

@@ -14,6 +14,7 @@ import (
 	"github.com/caas-team/gokubedownscaler/internal/pkg/scalable"
 	"github.com/caas-team/gokubedownscaler/internal/pkg/util"
 	"github.com/caas-team/gokubedownscaler/internal/pkg/values"
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 	admissionv1 "k8s.io/api/admission/v1"
@@ -286,7 +287,7 @@ func TestEvaluateMutation(t *testing.T) {
 				t.Helper()
 				return newDeploymentRequestWithLabels(t, "default")
 			},
-			expectedMessage: "workload is excluded from downscaling",
+			expectedMessage: "workload is excluded from downscaling, externally managed",
 			expectedCode:    http.StatusAccepted,
 		},
 		{
@@ -365,3 +366,171 @@ func TestEvaluateMutation(t *testing.T) {
 		})
 	}
 }
+<<<<<<< HEAD
+=======
+
+func TestEvaluateMutation_DisableWorkloadScope(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name            string
+		filter          func(t *testing.T) *util.WorkloadScopeFilter
+		namespaceLabels map[string]string
+		expectedMessage string
+	}{
+		{
+			name:            "workload annotation applies when the filter is unset",
+			filter:          func(*testing.T) *util.WorkloadScopeFilter { return nil },
+			namespaceLabels: map[string]string{},
+			expectedMessage: "workload is excluded from downscaling",
+		},
+		{
+			name: "workload annotation ignored when the namespace name matches",
+			filter: func(*testing.T) *util.WorkloadScopeFilter {
+				return &util.WorkloadScopeFilter{Namespaces: util.RegexList{regexp.MustCompile("^team-a$")}}
+			},
+			namespaceLabels: map[string]string{},
+			expectedMessage: "would have patched",
+		},
+		{
+			name: "workload annotation ignored when the namespace labels match",
+			filter: func(t *testing.T) *util.WorkloadScopeFilter {
+				t.Helper()
+
+				filter := &util.WorkloadScopeFilter{}
+				require.NoError(t, filter.NamespaceSelector.Set("downscaler/workload-scope!=enabled"))
+
+				return filter
+			},
+			namespaceLabels: map[string]string{"team": "a"},
+			expectedMessage: "would have patched",
+		},
+		{
+			name: "workload annotation applies when neither the name nor the labels match",
+			filter: func(t *testing.T) *util.WorkloadScopeFilter {
+				t.Helper()
+
+				filter := &util.WorkloadScopeFilter{Namespaces: util.RegexList{regexp.MustCompile("^other$")}}
+				require.NoError(t, filter.NamespaceSelector.Set("downscaler/workload-scope!=enabled"))
+
+				return filter
+			},
+			namespaceLabels: map[string]string{"downscaler/workload-scope": "enabled"},
+			expectedMessage: "workload is excluded from downscaling",
+		},
+	}
+
+	for _, testCase := range tests {
+		t.Run(testCase.name, func(t *testing.T) {
+			t.Parallel()
+
+			scope := values.NewScope()
+			scope.DownscaleReplicas = values.AbsoluteReplicas(0)
+			require.NoError(t, scope.ForceDowntime.Set("always"))
+
+			mockClient := &MockClient{}
+			mockClient.On("GetScaledObjects", "team-a", mock.Anything).Return([]scalable.Workload{}, nil)
+			mockClient.On("GetNamespaceScope", "team-a", mock.Anything).Return(
+				&values.NamespaceScope{Scope: scope, Labels: testCase.namespaceLabels}, nil,
+			)
+
+			handler := newHandlerWithMocks(mockClient)
+			handler.includeNamespaces = &[]string{"team-a"}
+			handler.dryRun = true
+			handler.disableWorkloadScope = testCase.filter(t)
+
+			input, err := parseAdmissionReviewFromRequest(newDeploymentRequestWithExcludeAnnotationTrue(t, "team-a"))
+			require.NoError(t, err)
+
+			workload, err := scalable.ParseWorkloadFromRawObject("deployment", input.Request.Object.Raw)
+			require.NoError(t, err)
+
+			resp, err := handler.evaluateWorkloadMutation(t.Context(), workload, input, false, slog.Default())
+			require.NoError(t, err)
+			require.Equal(t, int32(http.StatusAccepted), resp.Response.Result.Code)
+			require.Contains(t, resp.Response.Result.Message, testCase.expectedMessage)
+		})
+	}
+}
+
+func TestEvaluateMutationExcludeNamespaceSelector(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name            string
+		selector        string
+		namespaceLabels map[string]string
+		expectExcluded  bool
+	}{
+		{
+			name:            "namespace excluded when its labels match the selector",
+			selector:        "team=a",
+			namespaceLabels: map[string]string{"team": "a"},
+			expectExcluded:  true,
+		},
+		{
+			name:            "namespace not excluded when its labels do not match the selector",
+			selector:        "team=a",
+			namespaceLabels: map[string]string{"team": "b"},
+			expectExcluded:  false,
+		},
+	}
+
+	for _, testCase := range tests {
+		t.Run(testCase.name, func(t *testing.T) {
+			t.Parallel()
+
+			mockClient := &MockClient{}
+			mockClient.On("GetScaledObjects", "team-a", mock.Anything).Return([]scalable.Workload{}, nil)
+			mockClient.On("GetNamespaceScope", "team-a", mock.Anything).Return(
+				&values.NamespaceScope{Scope: values.NewScope(), Labels: testCase.namespaceLabels}, nil,
+			)
+
+			handler := newHandlerWithMocks(mockClient)
+			handler.dryRun = true
+			require.NoError(t, handler.excludeNamespaces.NamespaceSelector.Set(testCase.selector))
+
+			input, err := parseAdmissionReviewFromRequest(newDeploymentRequestWithLabels(t, "team-a"))
+			require.NoError(t, err)
+
+			resp, err := handler.evaluateWorkloadMutation(t.Context(), mustParseDeployment(t, input), input, false, slog.Default())
+			require.NoError(t, err)
+
+			if testCase.expectExcluded {
+				require.Contains(t, resp.Response.Result.Message, "workload is excluded from downscaling, doesn't need mutation")
+			} else {
+				require.NotContains(t, resp.Response.Result.Message, "excluded from downscaling")
+			}
+
+			mockClient.AssertCalled(t, "GetNamespaceScope", "team-a", mock.Anything)
+		})
+	}
+}
+
+func TestEvaluateMutationScaledObjectsLookupFails(t *testing.T) {
+	t.Parallel()
+
+	mockClient := &MockClient{}
+	mockClient.On("GetScaledObjects", "team-a", mock.Anything).Return([]scalable.Workload{}, assert.AnError)
+
+	handler := newHandlerWithMocks(mockClient)
+
+	input, err := parseAdmissionReviewFromRequest(newDeploymentRequestWithLabels(t, "team-a"))
+	require.NoError(t, err)
+
+	resp, err := handler.evaluateWorkloadMutation(t.Context(), mustParseDeployment(t, input), input, false, slog.Default())
+	require.ErrorIs(t, err, assert.AnError)
+	require.True(t, resp.Response.Allowed)
+	require.Empty(t, resp.Response.Patch)
+	require.Contains(t, resp.Response.Result.Message, "failed to get scaledobjects from namespace")
+}
+
+func mustParseDeployment(t *testing.T, input *admissionv1.AdmissionReview) scalable.Workload {
+	t.Helper()
+
+	workload, err := scalable.ParseWorkloadFromRawObject("deployment", input.Request.Object.Raw)
+	require.NoError(t, err)
+
+	return workload
+}
+>>>>>>> 83373b1 (fix: make the webhook's KEDA check work (#670))

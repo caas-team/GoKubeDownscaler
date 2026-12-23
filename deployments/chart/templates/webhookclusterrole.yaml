@@ -9,6 +9,15 @@ rules:
 {{- else }}
 {{ include "go-kube-downscaler.webhookController.clusterwide.permissions" . }}
 {{- end }}
+<<<<<<< HEAD
+=======
+{{- if .Values.downscalePolicy.enabled }}
+{{ include "go-kube-downscaler.webhookController.downscalePolicy.permissions" . }}
+{{- end }}
+{{- if has "scaledobjects" .Values.includedResources }}
+{{ include "go-kube-downscaler.webhookController.scaledObjects.permissions" . }}
+{{- end }}
+>>>>>>> 83373b1 (fix: make the webhook's KEDA check work (#670))
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding
