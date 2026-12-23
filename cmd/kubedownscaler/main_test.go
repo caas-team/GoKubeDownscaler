@@ -4,6 +4,7 @@ import (
 	"context"
 	"log/slog"
 	"regexp"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -14,6 +15,7 @@ import (
 	"github.com/caas-team/gokubedownscaler/internal/pkg/scalable"
 	"github.com/caas-team/gokubedownscaler/internal/pkg/util"
 	"github.com/caas-team/gokubedownscaler/internal/pkg/values"
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 	"k8s.io/apimachinery/pkg/api/meta"
@@ -230,6 +232,36 @@ func TestScanWorkload(t *testing.T) {
 
 	mockClient.AssertExpectations(t)
 	mockWorkload.AssertExpectations(t)
+}
+
+func TestScaleWorkloads_WaitsForAllWorkloads(t *testing.T) {
+	t.Parallel()
+
+	var scaled atomic.Int32
+
+	mockWorkload := new(MockWorkload)
+	mockWorkload.On("GetNamespace").Return("test-namespace")
+	mockWorkload.On("GetName").Return("test-workload")
+
+	mockClient := new(MockClient)
+	mockClient.On("UpscaleWorkload", mockWorkload, mock.Anything, mock.Anything).
+		Run(func(mock.Arguments) {
+			time.Sleep(50 * time.Millisecond)
+			scaled.Add(1)
+		}).
+		Return(nil)
+
+	scaleWorkloads(
+		values.ScalingDecision{Scaling: values.ScalingUp},
+		[]scalable.Workload{mockWorkload, mockWorkload},
+		values.Scopes{},
+		&metrics.NamespaceMetricsHolder{},
+		mockClient,
+		t.Context(),
+		&runtimeConfiguration{},
+	)
+
+	assert.Equal(t, int32(2), scaled.Load())
 }
 
 func TestScanWorkload_DisableWorkloadScope(t *testing.T) {
