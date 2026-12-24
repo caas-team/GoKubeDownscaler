@@ -3,6 +3,11 @@ package main
 import (
 	"context"
 	"log/slog"
+<<<<<<< HEAD
+=======
+	"regexp"
+	"sync/atomic"
+>>>>>>> 3bcb422 (fix: wait for the children workloads to be scaled (#680))
 	"testing"
 	"time"
 
@@ -10,6 +15,7 @@ import (
 	"github.com/caas-team/gokubedownscaler/internal/pkg/metrics"
 	"github.com/caas-team/gokubedownscaler/internal/pkg/scalable"
 	"github.com/caas-team/gokubedownscaler/internal/pkg/values"
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 	v1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -123,3 +129,145 @@ func TestScanWorkload(t *testing.T) {
 	mockClient.AssertExpectations(t)
 	mockWorkload.AssertExpectations(t)
 }
+<<<<<<< HEAD
+=======
+
+func TestScaleWorkloads_WaitsForAllWorkloads(t *testing.T) {
+	t.Parallel()
+
+	var scaled atomic.Int32
+
+	mockWorkload := new(MockWorkload)
+	mockWorkload.On("GetNamespace").Return("test-namespace")
+	mockWorkload.On("GetName").Return("test-workload")
+
+	mockClient := new(MockClient)
+	mockClient.On("UpscaleWorkload", mockWorkload, mock.Anything, mock.Anything).
+		Run(func(mock.Arguments) {
+			time.Sleep(50 * time.Millisecond)
+			scaled.Add(1)
+		}).
+		Return(nil)
+
+	scaleWorkloads(
+		values.ScalingDecision{Scaling: values.ScalingUp},
+		[]scalable.Workload{mockWorkload, mockWorkload},
+		values.Scopes{},
+		&metrics.NamespaceMetricsHolder{},
+		mockClient,
+		t.Context(),
+		&runtimeConfiguration{},
+	)
+
+	assert.Equal(t, int32(2), scaled.Load())
+}
+
+func TestScanWorkload_DisableWorkloadScope(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name            string
+		filter          func(t *testing.T) util.WorkloadScopeFilter
+		namespaceLabels map[string]string
+		annotations     map[string]string
+		wantDownscale   bool
+	}{
+		{
+			name:            "workload scope applies when the filter is unset",
+			filter:          func(*testing.T) util.WorkloadScopeFilter { return util.WorkloadScopeFilter{} },
+			namespaceLabels: map[string]string{},
+			annotations:     map[string]string{"downscaler/exclude": "true"},
+			wantDownscale:   false,
+		},
+		{
+			name: "workload scope applies when the namespace does not match",
+			filter: func(*testing.T) util.WorkloadScopeFilter {
+				return util.WorkloadScopeFilter{Namespaces: util.RegexList{regexp.MustCompile("^other-namespace$")}}
+			},
+			namespaceLabels: map[string]string{},
+			annotations:     map[string]string{"downscaler/exclude": "true"},
+			wantDownscale:   false,
+		},
+		{
+			name: "workload scope is ignored when the namespace name matches",
+			filter: func(*testing.T) util.WorkloadScopeFilter {
+				return util.WorkloadScopeFilter{Namespaces: util.RegexList{regexp.MustCompile("^test-namespace$")}}
+			},
+			namespaceLabels: map[string]string{},
+			annotations:     map[string]string{"downscaler/exclude": "true", "downscaler/downscale-replicas": "invalid"},
+			wantDownscale:   true,
+		},
+		{
+			name: "workload scope is ignored when the namespace labels match",
+			filter: func(t *testing.T) util.WorkloadScopeFilter {
+				t.Helper()
+
+				filter := util.WorkloadScopeFilter{}
+				require.NoError(t, filter.NamespaceSelector.Set("downscaler/workload-scope!=enabled"))
+
+				return filter
+			},
+			namespaceLabels: map[string]string{},
+			annotations:     map[string]string{"downscaler/exclude": "true"},
+			wantDownscale:   true,
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			ctx := t.Context()
+
+			config := &runtimeConfiguration{}
+			config.DisableWorkloadScope = test.filter(t)
+
+			scopeNamespace := values.NewScope()
+			err := scopeNamespace.GetScopeFromAnnotations(map[string]string{
+				"downscaler/force-downtime":     "true",
+				"downscaler/downscale-replicas": "0",
+			}, noopResourceLogger{}, nil, ctx)
+			require.NoError(t, err)
+
+			namespaceScopes := map[string]*values.NamespaceScope{
+				"test-namespace": {Scope: scopeNamespace, Labels: test.namespaceLabels},
+			}
+
+			mockClient := new(MockClient)
+			mockWorkload := new(MockWorkload)
+
+			mockWorkload.On("GetNamespace").Return("test-namespace")
+			mockWorkload.On("GetName").Return("test-workload")
+			mockWorkload.On("GetCreationTimestamp").Return(time.Now().Add(-time.Hour))
+			mockWorkload.On("GetAnnotations").Return(test.annotations)
+
+			if test.wantDownscale {
+				mockClient.On(
+					"DownscaleWorkload",
+					values.AbsoluteReplicas(0),
+					mockWorkload,
+					ctx,
+					mock.AnythingOfType("*slog.Logger"),
+				).Return(metrics.NewSavedResources(0, 0), nil)
+			}
+
+			err = scanWorkload(
+				mockWorkload,
+				mockClient,
+				ctx,
+				values.GetDefaultScope(),
+				values.NewScope(),
+				values.NewScope(),
+				namespaceScopes,
+				&downscalePolicies{},
+				&metrics.NamespaceMetricsHolder{},
+				config,
+				workloadLogger(mockWorkload),
+			)
+			require.NoError(t, err)
+
+			mockClient.AssertExpectations(t)
+		})
+	}
+}
+>>>>>>> 3bcb422 (fix: wait for the children workloads to be scaled (#680))
