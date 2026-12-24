@@ -569,7 +569,7 @@ func getCurrentScaling(
 	return scopes.GetCurrentScaling()
 }
 
-// scaleWorkloads scales the given workloads to the specified scaling asynchronously.
+// scaleWorkloads scales the given workloads to the specified scaling concurrently and waits until all of them are processed.
 func scaleWorkloads(
 	decision values.ScalingDecision,
 	workloads []scalable.Workload,
@@ -579,8 +579,13 @@ func scaleWorkloads(
 	ctx context.Context,
 	config *runtimeConfiguration,
 ) {
+	var waitGroup sync.WaitGroup
 	for _, workload := range workloads {
+		waitGroup.Add(1)
+
 		go func(workload scalable.Workload) {
+			defer waitGroup.Done()
+
 			logger := withScalingDecision(workloadLogger(workload), decision)
 
 			err := attemptScaling(client, ctx, decision, workload, scopes, workloadNamespaceMetrics, config, logger)
@@ -594,6 +599,8 @@ func scaleWorkloads(
 			}
 		}(workload)
 	}
+
+	waitGroup.Wait()
 }
 
 // scaleWorkload scales the given workload according to the given wanted scaling state.
