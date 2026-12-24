@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"sync"
 
 	"github.com/caas-team/gokubedownscaler/internal/pkg/metrics"
@@ -143,8 +144,6 @@ func (c *cronJob) getSuspend() (currentValue, targetDownscaleState values.Replic
 	return currentValue, targetDownscaleState
 }
 
-<<<<<<< HEAD
-=======
 // logUpscaleSuccessful logs the suspend transition for an upscale.
 func (c *cronJob) logUpscaleSuccessful(summary *scalingSummary, dryRun bool, logger *slog.Logger) {
 	logWorkloadScalingMessage("unsuspended", "suspend", c, summary, dryRun, logger)
@@ -155,7 +154,6 @@ func (c *cronJob) logDownscaleSuccessful(summary *scalingSummary, dryRun bool, l
 	logWorkloadScalingMessage("suspended", "suspend", c, summary, dryRun, logger)
 }
 
->>>>>>> 1c9450e (fix: swap the suspend log messages of jobs and applications (#678))
 // setSuspend sets the value of the suspend field on the cronJob.
 func (c *cronJob) setSuspend(suspend bool) {
 	c.Spec.Suspend = &suspend
