@@ -22,6 +22,10 @@ type suspendScaledResource interface {
 	setSuspend(suspend bool)
 	// getSavedResourcesRequests returns the saved CPU and memory requests for the workload based on the downscale replicas.
 	getSavedResourcesRequests() *metrics.SavedResources
+	// logUpscaleSuccessful logs a successful upscale operation or dry-run upscale operation.
+	logUpscaleSuccessful(summary *scalingSummary, dryRun bool, logger *slog.Logger)
+	// logDownscaleSuccessful logs a successful downscale operation or dry-run downscale operation.
+	logDownscaleSuccessful(summary *scalingSummary, dryRun bool, logger *slog.Logger)
 	// Copy creates a deep copy of the workload
 	Copy() (Workload, error)
 	// Compare compares the workload with another workload and returns the differences as a jsondiff.Patch
@@ -33,14 +37,14 @@ type suspendScaledWorkload struct {
 	suspendScaledResource
 }
 
-// LogUpscaleSuccessful logs a successful upscale using the original workload message style.
+// LogUpscaleSuccessful delegates resource-specific upscale logging.
 func (r *suspendScaledWorkload) LogUpscaleSuccessful(summary *scalingSummary, dryRun bool, logger *slog.Logger) {
-	logWorkloadScalingMessage("unsuspended", "suspend", r, summary, dryRun, logger)
+	r.logUpscaleSuccessful(summary, dryRun, logger)
 }
 
-// LogDownscaleSuccessful logs a successful downscale using the original workload message style.
+// LogDownscaleSuccessful delegates resource-specific downscale logging.
 func (r *suspendScaledWorkload) LogDownscaleSuccessful(summary *scalingSummary, dryRun bool, logger *slog.Logger) {
-	logWorkloadScalingMessage("suspended", "suspend", r, summary, dryRun, logger)
+	r.logDownscaleSuccessful(summary, dryRun, logger)
 }
 
 // GetChildren delegates child discovery to the wrapped resource when it supports ParentWorkload.
