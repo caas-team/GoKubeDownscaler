@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"log/slog"
 
 	"github.com/caas-team/gokubedownscaler/internal/pkg/metrics"
 	"github.com/caas-team/gokubedownscaler/internal/pkg/values"
@@ -50,6 +51,16 @@ func (b *broadcastJob) getSuspend() (currentValue, targetDownscaleState values.R
 	targetDownscaleState = values.BooleanReplicas(true)
 
 	return currentValue, targetDownscaleState
+}
+
+// logUpscaleSuccessful logs the paused transition for an upscale.
+func (b *broadcastJob) logUpscaleSuccessful(summary *scalingSummary, dryRun bool, logger *slog.Logger) {
+	logWorkloadScalingMessage("unsuspended", "paused", b, summary, dryRun, logger)
+}
+
+// logDownscaleSuccessful logs the paused transition for a downscale.
+func (b *broadcastJob) logDownscaleSuccessful(summary *scalingSummary, dryRun bool, logger *slog.Logger) {
+	logWorkloadScalingMessage("suspended", "paused", b, summary, dryRun, logger)
 }
 
 // setSuspend sets the value of the paused field on the BroadcastJob.
