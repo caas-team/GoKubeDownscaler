@@ -158,6 +158,49 @@ func TestApplyPendingServerSidePatch(t *testing.T) {
 	}
 }
 
+// TestDownscaleScaledObjectServerSidePatch checks the request sent to KEDA for a direct downscale.
+func TestDownscaleScaledObjectServerSidePatch(t *testing.T) {
+	t.Parallel()
+
+	requestBodies := make(chan []byte, 1)
+	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		assert.Equal(t, http.MethodPatch, request.Method)
+		assert.Equal(t, "/apis/keda.sh/v1alpha1/namespaces/default/scaledobjects/demo", request.URL.Path)
+		assert.Equal(t, "application/apply-patch+yaml", request.Header.Get("Content-Type"))
+		assert.Equal(t, "gokubedownscaler", request.URL.Query().Get("fieldManager"))
+		assert.Equal(t, "true", request.URL.Query().Get("force"))
+		body, err := io.ReadAll(request.Body)
+		assert.NoError(t, err)
+
+		requestBodies <- body
+
+		writer.Header().Set("Content-Type", "application/json")
+		_, err = writer.Write([]byte(`{"apiVersion":"keda.sh/v1alpha1","kind":"ScaledObject"}`))
+		assert.NoError(t, err)
+	}))
+	t.Cleanup(server.Close)
+
+	kedaClient, err := keda.NewForConfig(&rest.Config{Host: server.URL})
+	require.NoError(t, err)
+
+	testClient := client{clientsets: &scalable.Clientsets{Keda: kedaClient}}
+	workload, err := scalable.ParseWorkloadFromRawObject("scaledobject", []byte(`{
+		"apiVersion":"keda.sh/v1alpha1","kind":"ScaledObject",
+		"metadata":{"name":"demo","namespace":"default"},
+		"spec":{"scaleTargetRef":{"name":"demo"},"triggers":[{"type":"cpu","metadata":{"value":"50"}}]}
+	}`))
+	require.NoError(t, err)
+
+	_, err = testClient.DownscaleWorkload(values.AbsoluteReplicas(0), workload, true, t.Context(), nil)
+	require.NoError(t, err)
+	assert.JSONEq(t, `{
+		"apiVersion":"keda.sh/v1alpha1","kind":"ScaledObject",
+		"metadata":{"name":"demo","namespace":"default","annotations":{
+			"autoscaling.keda.sh/paused-replicas":"0","downscaler/original-replicas":"-1"
+		}}
+	}`, string(<-requestBodies))
+}
+
 func TestClient_GetScaledObjects(t *testing.T) {
 	t.Parallel()
 

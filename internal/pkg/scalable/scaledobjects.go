@@ -156,21 +156,25 @@ func (s *scaledObject) GenerateJSONDiff(workloadCopy Workload) (jsondiff.Patch, 
 	return diff, nil
 }
 
-// GeneratePatchDiff returns JSON-encoded JSON Patch operations for changes to workloadCopy.
+// GeneratePatchDiff generates a server-side apply patch containing basic metadata and modified fields.
 //
-
+//nolint:varnamelen // required for interface-based workflow
 func (s *scaledObject) GeneratePatchDiff(workloadCopy Workload) ([]byte, error) {
-	patch, err := s.GenerateJSONDiff(workloadCopy)
-	if err != nil {
-		return nil, fmt.Errorf("failed to generate scaledObject patch diff: %w", err)
+	rswCopy, ok := workloadCopy.(*replicaScaledWorkload)
+	if !ok {
+		return nil, newExpectTypeGotTypeError((*replicaScaledWorkload)(nil), workloadCopy)
 	}
 
-	patchedDiff, err := json.Marshal(patch)
-	if err != nil {
-		return nil, fmt.Errorf("failed to marshal patch: %w", err)
+	soCopy, ok := rswCopy.replicaScaledResource.(*scaledObject)
+	if !ok {
+		return nil, newExpectTypeGotTypeError((*scaledObject)(nil), rswCopy.replicaScaledResource)
 	}
 
-	return patchedDiff, nil
+	if s.ScaledObject == nil || soCopy.ScaledObject == nil {
+		return nil, newNilUnderlyingObjectError(scaledObjectKind)
+	}
+
+	return generateServerSideApplyPatch(s.ScaledObject, soCopy.ScaledObject)
 }
 
 // Patch applies the patch to the ScaledObject, optionally managing field ownership.

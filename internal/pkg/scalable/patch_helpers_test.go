@@ -7,6 +7,7 @@ import (
 
 	"github.com/caas-team/gokubedownscaler/internal/pkg/values"
 	jsonpatch "github.com/evanphx/json-patch/v5"
+	kedav1alpha1 "github.com/kedacore/keda/v2/apis/keda/v1alpha1"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
@@ -64,6 +65,90 @@ func TestControllerRuntimeApplyPatchOptions(t *testing.T) {
 			)
 			require.NoError(t, err)
 			assert.Equal(t, testCase.want, *client.options.AsPatchOptions())
+		})
+	}
+}
+
+// TestScaledObjectApplyPatch checks the annotation-only apply payload and field ownership on scale-down.
+func TestScaledObjectApplyPatch(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name        string
+		annotations map[string]string
+		original    string
+	}{
+		{name: "unpaused", original: "-1"},
+		{name: "previously paused", annotations: map[string]string{annotationKedaPausedReplicas: "5"}, original: "5"},
+		{
+			name: "reapply retains original state",
+			annotations: map[string]string{
+				annotationKedaPausedReplicas: "5", annotationOriginalReplicas: "5", "other": "keep",
+			},
+			original: "5",
+		},
+	}
+
+	for _, testCase := range tests {
+		t.Run(testCase.name, func(t *testing.T) {
+			t.Parallel()
+
+			object := &kedav1alpha1.ScaledObject{
+				TypeMeta:   metav1.TypeMeta{APIVersion: "keda.sh/v1alpha1", Kind: "ScaledObject"},
+				ObjectMeta: metav1.ObjectMeta{Name: "demo", Namespace: "default", Annotations: testCase.annotations},
+			}
+			raw, err := json.Marshal(object)
+			require.NoError(t, err)
+
+			workload := &replicaScaledWorkload{&scaledObject{object}}
+			summary, err := workload.ScaleDown(values.AbsoluteReplicas(0), nil)
+			require.NoError(t, err)
+			require.True(t, summary.IsUpdateNeeded)
+
+			var apply unstructured.Unstructured
+			require.NoError(t, json.Unmarshal(summary.PatchData.ApplyPatch, &apply))
+			assert.Equal(t, map[string]any{
+				"apiVersion": "keda.sh/v1alpha1",
+				"kind":       "ScaledObject",
+				"metadata": map[string]any{
+					"name": "demo", "namespace": "default",
+					"annotations": map[string]any{
+						annotationKedaPausedReplicas: "0",
+						annotationOriginalReplicas:   testCase.original,
+					},
+				},
+			}, apply.Object)
+
+			gvk := schema.GroupVersionKind{Group: "keda.sh", Version: "v1alpha1", Kind: "ScaledObject"}
+			scheme := runtime.NewScheme()
+			scheme.AddKnownTypeWithName(gvk, &unstructured.Unstructured{})
+			manager, err := managedfields.NewDefaultFieldManager(
+				managedfields.NewDeducedTypeConverter(), scheme, scheme, scheme, gvk, gvk.GroupVersion(), "", nil,
+			)
+			require.NoError(t, err)
+			var live unstructured.Unstructured
+			require.NoError(t, json.Unmarshal(raw, &live))
+			result, err := manager.Apply(&live, &apply, "gokubedownscaler", true)
+			require.NoError(t, err)
+
+			applied := result.(*unstructured.Unstructured)
+			assert.Equal(t, "0", applied.GetAnnotations()[annotationKedaPausedReplicas])
+			assert.Equal(t, testCase.original, applied.GetAnnotations()[annotationOriginalReplicas])
+
+			if testCase.annotations["other"] != "" {
+				assert.Equal(t, "keep", applied.GetAnnotations()["other"])
+			}
+			var ownedFields *metav1.FieldsV1
+
+			for _, entry := range applied.GetManagedFields() {
+				if entry.Manager == "gokubedownscaler" && entry.Operation == metav1.ManagedFieldsOperationApply {
+					ownedFields = entry.FieldsV1
+				}
+			}
+
+			require.NotNil(t, ownedFields)
+			assert.Contains(t, ownedFields.GetRawString(), annotationKedaPausedReplicas)
+			assert.Contains(t, ownedFields.GetRawString(), annotationOriginalReplicas)
 		})
 	}
 }

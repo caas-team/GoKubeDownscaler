@@ -323,6 +323,40 @@ func TestMutationPendingServerSidePatch(t *testing.T) {
 	}
 }
 
+// TestScaledObjectMutationPendingPatch checks that the webhook stores an apply object, not JSON Patch operations.
+func TestScaledObjectMutationPendingPatch(t *testing.T) {
+	t.Parallel()
+
+	raw := []byte(`{
+		"apiVersion":"keda.sh/v1alpha1","kind":"ScaledObject",
+		"metadata":{"name":"demo","namespace":"default"},
+		"spec":{"scaleTargetRef":{"name":"demo"},"triggers":[{"type":"cpu","metadata":{"value":"50"}}]}
+	}`)
+	workload, err := scalable.ParseWorkloadFromRawObject("scaledobject", raw)
+	require.NoError(t, err)
+
+	review := &admissionv1.AdmissionReview{Request: &admissionv1.AdmissionRequest{UID: "test"}}
+	response, err := mutateWorkload(workload, review, values.AbsoluteReplicas(0), false, false, true, nil)
+	require.NoError(t, err)
+	require.True(t, response.Response.Allowed)
+	require.NotNil(t, response.Response.PatchType)
+	require.Equal(t, admissionv1.PatchTypeJSONPatch, *response.Response.PatchType)
+	patch, err := jsonpatch.DecodePatch(response.Response.Patch)
+	require.NoError(t, err)
+	mutated, err := patch.Apply(raw)
+	require.NoError(t, err)
+	var object metav1.PartialObjectMetadata
+	require.NoError(t, json.Unmarshal(mutated, &object))
+	assert.Equal(t, "0", object.Annotations["autoscaling.keda.sh/paused-replicas"])
+	assert.Equal(t, "-1", object.Annotations["downscaler/original-replicas"])
+	assert.JSONEq(t, `{
+		"apiVersion":"keda.sh/v1alpha1","kind":"ScaledObject",
+		"metadata":{"name":"demo","namespace":"default","annotations":{
+			"autoscaling.keda.sh/paused-replicas":"0","downscaler/original-replicas":"-1"
+		}}
+	}`, object.Annotations["downscaler/need-field-management"])
+}
+
 // TestHandleWorkloadMutationReturnsPendingPatch checks the complete admission response and its JSON patch.
 func TestHandleWorkloadMutationReturnsPendingPatch(t *testing.T) {
 	t.Parallel()
