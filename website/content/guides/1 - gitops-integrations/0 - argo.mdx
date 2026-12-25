@@ -19,6 +19,75 @@ GoKubeDownscaler aims for flexibility, ArgoCD can be integrated in multiple ways
 fits their use case.
 In this page we will cover the most common patterns and best practices to integrate GoKubeDownscaler with ArgoCD.
 
-## Disable Self-Healing
+## Scaling Strategies
 
-## Server Side Patching And Field Management
+There are three ways to keep ArgoCD from reverting what the downscaler changes.
+Choose one per cluster.
+
+| Strategy                    | How it works                                                                                                            | Configuration                                    |
+| --------------------------- | ----------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
+| Pause self-healing          | The downscaler scales the `Application` by turning off `spec.syncPolicy.automated.selfHeal`.                            | `includeResources: applications`                 |
+| Automatic ignoreDifferences | The downscaler adds the `gokubedownscaler` field manager to the `Application`'s `spec.ignoreDifferences`.               | `includeResources: applications:gitops`          |
+| Manual ignoreDifferences    | You define `ignoreDifferences` on your `Application`s yourself, so that the changes made by the downscaler are ignored. | Nothing in `applications`, you manage the config |
+
+:::warning
+`applications` and `applications:gitops` cannot be used together, the downscaler refuses to start if both are in `includeResources`.
+Automatic and manual `ignoreDifferences` must not be combined either: when the downscaler restores an `Application`, it removes the
+`gokubedownscaler` field manager from the `ignoreDifferences` entries it targets, including entries you defined yourself.
+:::
+
+### Disable Self-Healing
+
+Include `applications` in `includeResources`.
+While an `Application` is scaled down, its self-healing is off.
+
+:::warning
+Both `ignoreDifferences` strategies (automatic and manual) rely on the `gokubedownscaler` field manager, which is only recorded in the
+managed fields of the resources when [server-side patching](ref:docs-runtime-configuration#server-side-patching) is active
+(`--server-side-patching`, for the webhook as well).
+Without it the field manager is not set, `managedFieldsManagers` matches nothing
+and ArgoCD will treat the downscaler's changes as drift.
+:::
+
+### Automatic ignoreDifferences
+
+Include `applications:gitops` in `includeResources`, together with the resources you want to scale (for example `deployments`).
+When an `Application` is scaled down, the downscaler adds one `ignoreDifferences` entry per included resource kind, each with
+`managedFieldsManagers: [gokubedownscaler]`.
+Only the `Application` is modified, the child resources are scaled by their own
+entries in `includeResources`.
+Because the whole field manager is ignored, every field the downscaler changes is covered, including annotations.
+
+`ignoreDifferences` alone only affects ArgoCD's diff, a sync would still apply the full desired state and revert the downscaler.
+For this reason the downscaler also adds the `RespectIgnoreDifferences=true` sync option to the `Application` when scaling it down.
+On scale up the option is removed again, but only if the downscaler added it (tracked with the `downscaler/respect-ignore-differences-added`
+annotation); an option you set yourself is never removed.
+
+If `applications:gitops` is the only included resource, there is nothing to ignore and the downscaler does not modify any `Application`.
+
+An `Application` is considered scaled by this strategy only if it has the `gokubedownscaler` manager in `ignoreDifferences`
+and the `downscaler/original-replicas` annotation.
+Switching between `applications` and `applications:gitops` is safe,
+`Application`s left scaled down by the other strategy are scaled up as usual.
+
+The webhook follows the same configuration, include `applications:gitops` in its `includedResources` as well.
+
+### Manual ignoreDifferences
+
+Do not include `applications` nor `applications:gitops`.
+Configure `ignoreDifferences` on your `Application`s so that they are
+compatible with the downscaler, for example by ignoring the `gokubedownscaler` field manager for the kinds you scale.
+Also add the `RespectIgnoreDifferences=true` sync option, otherwise ArgoCD ignores the differences when diffing but
+still reverts them when syncing:
+
+```yaml
+spec:
+  syncPolicy:
+    syncOptions:
+      - RespectIgnoreDifferences=true
+  ignoreDifferences:
+    - group: apps
+      kind: Deployment
+      managedFieldsManagers:
+        - gokubedownscaler
+```
