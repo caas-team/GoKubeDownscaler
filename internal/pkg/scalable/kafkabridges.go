@@ -187,6 +187,7 @@ func (k *kafkaBridge) Update(clientsets *Clientsets, ctx context.Context) error 
 	return nil
 }
 
+// Patch applies the patch to the KafkaBridge, optionally managing field ownership.
 func (k *kafkaBridge) Patch(
 	clientsets *Clientsets,
 	patchType types.PatchType,

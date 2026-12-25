@@ -3,6 +3,7 @@ package scalable
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"math"
@@ -24,6 +25,9 @@ import (
 
 const (
 	goKubeDownscalerFieldManager  = "gokubedownscaler"
+	jsonPatchOperationKey         = "op"
+	jsonPatchPathKey              = "path"
+	jsonPatchValueKey             = "value"
 	annotationNeedFieldManagement = "downscaler/need-field-management"
 	annotationOriginalReplicas    = "downscaler/original-replicas"
 	deploymentGroupVersion        = "apps/v1"
@@ -65,6 +69,8 @@ const (
 	statefulSetKind               = "StatefulSet"
 	applicationKind               = "Application"
 )
+
+var errManagedFieldsResourceVersionRequired = errors.New("cannot reset managed fields without a resource version")
 
 // FilterScopeCandidates returns the workloads whose namespace scope is needed by FilterExcluded.
 // Workloads not matching includeLabels or whose namespace is excluded by name are dropped,
@@ -143,7 +149,7 @@ func patchControllerRuntimeObject(
 ) error {
 	options := []ctrlclient.PatchOption{}
 	if manageFields {
-		options = append(options, ctrlclient.FieldOwner(goKubeDownscalerFieldManager))
+		options = append(options, ctrlclient.FieldOwner(goKubeDownscalerFieldManager), ctrlclient.ForceOwnership)
 	}
 
 	if err := client.Patch(ctx, object, ctrlclient.RawPatch(patchType, patchData), options...); err != nil {
@@ -507,24 +513,29 @@ func removeOriginalReplicas(workload Workload) {
 
 // GetPendingServerSidePatch returns the server-side apply patch stored by the admission controller
 // in the need-field-management annotation, and whether it still has to be applied.
-// A patch is no longer pending once gokubedownscaler already owns fields on the workload through an apply operation.
 func GetPendingServerSidePatch(workload Workload) ([]byte, bool) {
 	value, ok := workload.GetAnnotations()[annotationNeedFieldManagement]
 	if !ok {
 		return nil, false
 	}
 
-	if managedFieldsObject, ok := workload.(interface {
-		GetManagedFields() []metav1.ManagedFieldsEntry
-	}); ok {
-		for _, entry := range managedFieldsObject.GetManagedFields() {
-			if entry.Manager == goKubeDownscalerFieldManager && entry.Operation == metav1.ManagedFieldsOperationApply {
-				return nil, false
-			}
-		}
+	return []byte(value), true
+}
+
+// PendingServerSidePatchRemoval removes the annotation only if it still contains the applied patch.
+func PendingServerSidePatchRemoval(patch []byte) ([]byte, error) {
+	path := "/metadata/annotations/" + strings.ReplaceAll(annotationNeedFieldManagement, "/", "~1")
+	operations := []map[string]string{
+		{jsonPatchOperationKey: "test", jsonPatchPathKey: path, jsonPatchValueKey: string(patch)},
+		{jsonPatchOperationKey: "remove", jsonPatchPathKey: path},
 	}
 
-	return []byte(value), true
+	data, err := json.Marshal(operations)
+	if err != nil {
+		return nil, fmt.Errorf("failed to marshal pending patch removal: %w", err)
+	}
+
+	return data, nil
 }
 
 // derefInt32 safely dereference int32, if not present a default value is set instead.
@@ -619,34 +630,9 @@ type scalingSummary struct {
 	SavedResources *metrics.SavedResources
 	PatchData      PatchData
 	IsUpdateNeeded bool
-	// PendingServerSidePatch is the server-side apply patch stored by the admission controller
-	// in the workload's annotation. When set, it must be applied instead of scaling down.
-	PendingServerSidePatch []byte
-	From                   values.Replicas
-	To                     values.Replicas
-	Attribute              string
-}
-
-// pendingServerSidePatchSummary returns a summary carrying the pending server-side patch, if the workload has one.
-func pendingServerSidePatchSummary(workload Workload) (scalingSummary, bool) {
-	patch, pending := GetPendingServerSidePatch(workload)
-	if !pending {
-		if _, annotated := workload.GetAnnotations()[annotationNeedFieldManagement]; annotated {
-			slog.Debug(
-				"managed fields found, no pending server-side patch to apply",
-				"workload", workload.GetName(),
-				"namespace", workload.GetNamespace(),
-				"kind", workload.GroupVersionKind().Kind,
-			)
-		}
-
-		return scalingSummary{}, false
-	}
-
-	return scalingSummary{
-		SavedResources:         metrics.NewSavedResources(0, 0),
-		PendingServerSidePatch: patch,
-	}, true
+	From           values.Replicas
+	To             values.Replicas
+	Attribute      string
 }
 
 func logWorkloadScalingMessage(
@@ -704,7 +690,7 @@ type PatchData struct {
 }
 
 // createPatchData serializes a JSON Patch that transforms original into modified,
-// and also creates a full-object apply patch for server-side apply.
+// and also creates an apply patch for server-side apply.
 func createPatchData(original, modified Workload) (PatchData, error) {
 	result := PatchData{}
 
@@ -734,8 +720,8 @@ func createPatchData(original, modified Workload) (PatchData, error) {
 	return result, nil
 }
 
-// generateServerSideApplyPatch creates a server-side apply patch containing the object identity
-// and only the fields of spec that differ between original and modified.
+// generateServerSideApplyPatch includes the changed fields and the saved original replicas,
+// which must remain in subsequent applies by the same field manager.
 func generateServerSideApplyPatch(original, modified runtime.Object) ([]byte, error) {
 	meta, ok := modified.(metav1.Object)
 	if !ok {
@@ -773,7 +759,19 @@ func generateServerSideApplyPatch(original, modified runtime.Object) ([]byte, er
 	gvk := modified.GetObjectKind().GroupVersionKind()
 	patch["apiVersion"] = gvk.GroupVersion().String()
 	patch["kind"] = gvk.Kind
-	patch["metadata"] = mergeMetadata(patch["metadata"], meta.GetName(), meta.GetNamespace())
+
+	metadata := mergeMetadata(patch["metadata"], meta.GetName(), meta.GetNamespace())
+	if originalReplicas, exists := meta.GetAnnotations()[annotationOriginalReplicas]; exists {
+		annotations, ok := metadata["annotations"].(map[string]any)
+		if !ok {
+			annotations = map[string]any{}
+			metadata["annotations"] = annotations
+		}
+
+		annotations[annotationOriginalReplicas] = originalReplicas
+	}
+
+	patch["metadata"] = metadata
 
 	result, err := json.Marshal(patch)
 	if err != nil {
@@ -819,17 +817,23 @@ func mergeMetadata(diffMetadata any, name, namespace string) map[string]any {
 	return metadata
 }
 
-// PrependManagedFieldsResetJSONPatch prepends a JSON Patch operation that removes only the entries
-// owned by gokubedownscaler while preserving all other field managers.
-func PrependManagedFieldsResetJSONPatch(patch []byte, managedFields []metav1.ManagedFieldsEntry) ([]byte, error) {
+// PrependManagedFieldsResetJSONPatch removes this controller's managed fields without overwriting concurrent changes.
+func PrependManagedFieldsResetJSONPatch(patch []byte, managedFields []metav1.ManagedFieldsEntry, resourceVersion string) ([]byte, error) {
+	if resourceVersion == "" {
+		return nil, errManagedFieldsResourceVersionRequired
+	}
+
 	resetOp := map[string]any{
-		"op":    "replace",
-		"path":  "/metadata/managedFields",
-		"value": excludeFieldsManagedByManager(managedFields, goKubeDownscalerFieldManager),
+		jsonPatchOperationKey: "add",
+		jsonPatchPathKey:      "/metadata/managedFields",
+		jsonPatchValueKey:     excludeFieldsManagedByManager(managedFields, goKubeDownscalerFieldManager),
+	}
+	versionOp := map[string]any{
+		jsonPatchOperationKey: "test", jsonPatchPathKey: "/metadata/resourceVersion", jsonPatchValueKey: resourceVersion,
 	}
 
 	if len(patch) == 0 {
-		resetPatch, err := json.Marshal([]map[string]any{resetOp})
+		resetPatch, err := json.Marshal([]map[string]any{versionOp, resetOp})
 		if err != nil {
 			return nil, fmt.Errorf("failed to marshal managed fields reset patch: %w", err)
 		}
@@ -842,7 +846,7 @@ func PrependManagedFieldsResetJSONPatch(patch []byte, managedFields []metav1.Man
 		return nil, fmt.Errorf("failed to decode JSON patch: %w", err)
 	}
 
-	patchOps = append([]map[string]any{resetOp}, patchOps...)
+	patchOps = append([]map[string]any{versionOp, resetOp}, patchOps...)
 
 	patchedOps, err := json.Marshal(patchOps)
 	if err != nil {
@@ -871,9 +875,9 @@ func AddNeedFieldManagementAnnotationToPatch(patch, serverSidePatch []byte) ([]b
 	}
 
 	patchOps = append(patchOps, map[string]any{
-		"op":    "add",
-		"path":  "/metadata/annotations/" + strings.ReplaceAll(annotationNeedFieldManagement, "/", "~1"),
-		"value": string(serverSidePatch),
+		jsonPatchOperationKey: "add",
+		jsonPatchPathKey:      "/metadata/annotations/" + strings.ReplaceAll(annotationNeedFieldManagement, "/", "~1"),
+		jsonPatchValueKey:     string(serverSidePatch),
 	})
 
 	updatedPatch, err := json.Marshal(patchOps)

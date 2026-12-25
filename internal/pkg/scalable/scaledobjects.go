@@ -156,7 +156,7 @@ func (s *scaledObject) GenerateJSONDiff(workloadCopy Workload) (jsondiff.Patch, 
 	return diff, nil
 }
 
-// GeneratePatchDiff compares the workload with another workload and returns the JSON patch bytes.
+// GeneratePatchDiff returns JSON-encoded JSON Patch operations for changes to workloadCopy.
 //
 
 func (s *scaledObject) GeneratePatchDiff(workloadCopy Workload) ([]byte, error) {
@@ -173,6 +173,7 @@ func (s *scaledObject) GeneratePatchDiff(workloadCopy Workload) ([]byte, error) 
 	return patchedDiff, nil
 }
 
+// Patch applies the patch to the ScaledObject, optionally managing field ownership.
 func (s *scaledObject) Patch(
 	clientsets *Clientsets,
 	patchType types.PatchType,

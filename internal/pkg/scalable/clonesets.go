@@ -165,6 +165,7 @@ func (c *cloneSet) GeneratePatchDiff(workloadCopy Workload) ([]byte, error) {
 	return generateServerSideApplyPatch(c.CloneSet, csCopy.CloneSet)
 }
 
+// Patch applies the patch to the CloneSet, optionally managing field ownership.
 func (c *cloneSet) Patch(
 	clientsets *Clientsets,
 	patchType types.PatchType,

@@ -181,6 +181,7 @@ func (h *horizontalPodAutoscaler) GeneratePatchDiff(workloadCopy Workload) ([]by
 	return generateServerSideApplyPatch(h.HorizontalPodAutoscaler, hpaCopy.HorizontalPodAutoscaler)
 }
 
+// Patch applies the patch to the HorizontalPodAutoscaler, optionally managing field ownership.
 func (h *horizontalPodAutoscaler) Patch(
 	clientsets *Clientsets,
 	patchType types.PatchType,

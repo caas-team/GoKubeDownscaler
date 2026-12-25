@@ -70,7 +70,8 @@ func (r *replicaScaledWorkload) MustScaleChildren() bool {
 	return ok && must.MustScaleChildren()
 }
 
-// ScaleUp scales up the underlying replicaScaledResource.
+// ScaleUp restores the saved replica count and removes scaling annotations.
+// It returns patch data without persisting changes; a missing saved count is a no-op.
 func (r *replicaScaledWorkload) ScaleUp(logger *slog.Logger) (scalingSummary, error) {
 	if logger == nil {
 		logger = slog.Default()
@@ -119,16 +120,12 @@ func (r *replicaScaledWorkload) ScaleUp(logger *slog.Logger) (scalingSummary, er
 	return scalingSummary{IsUpdateNeeded: true, From: currentReplicas, To: originalReplicas, PatchData: patchData}, nil
 }
 
-// ScaleDown scales down the underlying replicaScaledResource.
-//
-//nolint:cyclop // refactoring this function would make it less readable and more fragmented
+// ScaleDown saves the current replica count and sets the target count.
+// Counts already at or below target are unchanged, except for an undefined count.
+// It returns patch data without persisting changes.
 func (r *replicaScaledWorkload) ScaleDown(downscaleReplicas values.Replicas, logger *slog.Logger) (scalingSummary, error) {
 	if logger == nil {
 		logger = slog.Default()
-	}
-
-	if pending, ok := pendingServerSidePatchSummary(r); ok {
-		return pending, nil
 	}
 
 	downscaleReplicasInt32, err := downscaleReplicas.AsInt32()

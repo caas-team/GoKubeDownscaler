@@ -156,6 +156,7 @@ func (d *advancedDaemonSet) GeneratePatchDiff(workloadCopy Workload) ([]byte, er
 	return generateServerSideApplyPatch(d.DaemonSet, dsCopy.DaemonSet)
 }
 
+// Patch applies the patch to the AdvancedDaemonSet, optionally managing field ownership.
 func (d *advancedDaemonSet) Patch(
 	clientsets *Clientsets,
 	patchType types.PatchType,

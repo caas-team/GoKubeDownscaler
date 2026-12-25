@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"io"
 	"log/slog"
 	"regexp"
 	"sync/atomic"
@@ -46,6 +47,11 @@ func (m *MockClient) DownscaleWorkload(
 
 func (m *MockClient) UpscaleWorkload(workload scalable.Workload, patch bool, ctx context.Context, logger *slog.Logger) error {
 	args := m.Called(workload, patch, ctx, logger)
+	return args.Error(0)
+}
+
+func (m *MockClient) ApplyPendingServerSidePatch(workload scalable.Workload, logger *slog.Logger, ctx context.Context) error {
+	args := m.Called(workload, logger, ctx)
 	return args.Error(0)
 }
 
@@ -103,6 +109,46 @@ func newTestPolicy(t *testing.T, name string, created time.Time, policyValues *v
 	require.NoError(t, err)
 
 	return policy.New(object, scope, nil)
+}
+
+// TestDownscaleWorkloadAppliesPendingPatch checks the controller handoff and error propagation.
+func TestDownscaleWorkloadAppliesPendingPatch(t *testing.T) {
+	t.Parallel()
+
+	applyError := io.ErrUnexpectedEOF
+	for _, testCase := range []struct {
+		name string
+		err  error
+	}{
+		{name: "applies pending patch"},
+		{name: "propagates apply failure", err: applyError},
+	} {
+		t.Run(testCase.name, func(t *testing.T) {
+			t.Parallel()
+
+			ctx := t.Context()
+			logger := slog.Default()
+			workload := &MockWorkload{}
+			mockClient := &MockClient{}
+			scope := values.NewScope()
+			scope.DownscaleReplicas = values.AbsoluteReplicas(0)
+
+			mockClient.On("DownscaleWorkload", values.AbsoluteReplicas(0), workload, true, ctx, logger).
+				Return(metrics.NewSavedResources(0, 0), client.ErrServerSidePatchPending).Once()
+			mockClient.On("ApplyPendingServerSidePatch", workload, logger, ctx).Return(testCase.err).Once()
+
+			err := downscaleWorkload(values.Scopes{scope}, workload, &metrics.NamespaceMetricsHolder{},
+				&runtimeConfiguration{CommonRuntimeConfiguration: util.CommonRuntimeConfiguration{ServerSidePatching: true}},
+				mockClient, ctx, logger)
+			if testCase.err != nil {
+				require.ErrorIs(t, err, testCase.err)
+			} else {
+				require.NoError(t, err)
+			}
+
+			mockClient.AssertExpectations(t)
+		})
+	}
 }
 
 func TestScanWorkload_DownscalePolicy(t *testing.T) {

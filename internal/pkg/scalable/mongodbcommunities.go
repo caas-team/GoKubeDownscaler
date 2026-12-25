@@ -279,6 +279,7 @@ func (m *mongoDBCommunity) Update(clientsets *Clientsets, ctx context.Context) e
 	return nil
 }
 
+// Patch applies the patch to the MongoDBCommunity, optionally managing field ownership.
 func (m *mongoDBCommunity) Patch(
 	clientsets *Clientsets,
 	patchType types.PatchType,

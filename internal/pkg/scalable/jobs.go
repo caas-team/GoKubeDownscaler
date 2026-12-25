@@ -46,7 +46,7 @@ type job struct {
 	*batch.Job
 }
 
-// nolint: nonamedreturns // getSuspend gets the current value of the suspend field on the job and the target downscale state for it.
+//nolint:nonamedreturns // named returns distinguish the current and target states.
 func (j *job) getSuspend() (currentValue, targetDownscaleState values.Replicas) {
 	current := false
 	if j.Spec.Suspend != nil {
@@ -182,6 +182,7 @@ func (j *job) GeneratePatchDiff(workloadCopy Workload) ([]byte, error) {
 	return generateServerSideApplyPatch(j.Job, jCopy.Job)
 }
 
+// Patch applies the patch to the Job, optionally managing field ownership.
 func (j *job) Patch(
 	clientsets *Clientsets,
 	patchType types.PatchType,

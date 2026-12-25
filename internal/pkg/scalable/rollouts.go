@@ -174,6 +174,7 @@ func (r *rollout) GeneratePatchDiff(workloadCopy Workload) ([]byte, error) {
 	return generateServerSideApplyPatch(r.Rollout, rollCopy.Rollout)
 }
 
+// Patch applies the patch to the Rollout, optionally managing field ownership.
 func (r *rollout) Patch(
 	clientsets *Clientsets,
 	patchType types.PatchType,

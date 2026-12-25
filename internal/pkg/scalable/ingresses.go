@@ -167,6 +167,7 @@ func (i *ingress) GeneratePatchDiff(workloadCopy Workload) ([]byte, error) {
 	return generateServerSideApplyPatch(i.Ingress, ingCopy.Ingress)
 }
 
+// Patch applies the patch to the Ingress, optionally managing field ownership.
 func (i *ingress) Patch(
 	clientsets *Clientsets,
 	patchType types.PatchType,

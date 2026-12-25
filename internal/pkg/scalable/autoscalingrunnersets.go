@@ -201,7 +201,7 @@ func (a *autoscalingRunnerSet) GeneratePatchDiff(workloadCopy Workload) ([]byte,
 	return generateServerSideApplyPatch(a.Unstructured, depCopy.Unstructured)
 }
 
-// Patch applies a patch to the autoscalingrunnerset.
+// Patch applies the patch to the AutoscalingRunnerSet, optionally managing field ownership.
 func (a *autoscalingRunnerSet) Patch(
 	clientsets *Clientsets,
 	patchType types.PatchType,

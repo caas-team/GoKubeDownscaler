@@ -3,6 +3,7 @@ package kubernetes
 import (
 	"context"
 	"crypto/sha256"
+	"encoding/json"
 	stdErrors "errors"
 	"fmt"
 	"log/slog"
@@ -45,11 +46,15 @@ var (
 	ErrServerSidePatchPending = stdErrors.New("workload has a pending server-side patch to apply")
 	ErrInvalidQPS             = stdErrors.New("qps argument can't be zero, it can either be a positive value " +
 		"or a negative value to disable rate limiting")
-	ErrInvalidTimeout = stdErrors.New("timeout argument must greater than or equal to zero")
+	ErrInvalidTimeout                      = stdErrors.New("timeout argument must greater than or equal to zero")
+	errPendingPatchResourceVersionRequired = stdErrors.New("cannot apply pending server-side patch without a resource version")
+	errInvalidPendingPatch                 = stdErrors.New("invalid pending server-side patch")
+	errInvalidPendingPatchMetadata         = stdErrors.New("invalid metadata in pending server-side patch")
 )
 
 // Client is an interface representing a high-level client to get and modify Kubernetes resources.
-// nolint: interfacebloat // this interface is meant to represent a high-level client with multiple functions.
+//
+//nolint:interfacebloat // this interface is meant to represent a high-level client with multiple functions.
 type Client interface {
 	// GetNamespacesAsSet gets all namespaces or a specific list of namespace
 	GetNamespacesAsSet() (map[string]struct{}, error)
@@ -88,7 +93,7 @@ type Client interface {
 
 // NewClient makes a new Client.
 //
-// nolint: cyclop // this function is complex due to the multiple clientsets being created.
+//nolint:cyclop // this function is complex due to the multiple clientsets being created.
 func NewClient(kubeconfig string, dryRun bool, qps float64, burst, timeout int) (client, error) {
 	var kubeclient client
 
@@ -310,13 +315,13 @@ func (c client) DownscaleWorkload(
 	ctx context.Context,
 	logger *slog.Logger,
 ) (*metrics.SavedResources, error) {
+	if _, pending := scalable.GetPendingServerSidePatch(workload); pending {
+		return metrics.NewSavedResources(0, 0), ErrServerSidePatchPending
+	}
+
 	scalingSummary, err := workload.ScaleDown(replicas, logger)
 	if err != nil {
 		return metrics.NewSavedResources(0, 0), fmt.Errorf("failed to set the workload into a scaled down state: %w", err)
-	}
-
-	if scalingSummary.PendingServerSidePatch != nil {
-		return metrics.NewSavedResources(0, 0), ErrServerSidePatchPending
 	}
 
 	if !scalingSummary.IsUpdateNeeded {
@@ -347,8 +352,7 @@ func (c client) DownscaleWorkload(
 }
 
 // ApplyPendingServerSidePatch applies the server-side patch stored by the admission controller
-// in the workload's annotation. The annotation is kept: it stops being pending once gokubedownscaler owns fields
-// on the workload, and it is removed when the workload is upscaled.
+// in the workload's annotation and removes the annotation after a successful apply.
 func (c client) ApplyPendingServerSidePatch(workload scalable.Workload, logger *slog.Logger, ctx context.Context) error {
 	if logger == nil {
 		logger = slog.Default()
@@ -367,12 +371,69 @@ func (c client) ApplyPendingServerSidePatch(workload scalable.Workload, logger *
 
 	logger.Debug("applying pending server-side patch from admission controller")
 
-	err := workload.Patch(c.clientsets, types.ApplyPatchType, patch, true, ctx)
+	applyPatch, err := pendingPatchWithResourceVersion(patch, workload.GetResourceVersion())
+	if err != nil {
+		return err
+	}
+
+	err = workload.Patch(c.clientsets, types.ApplyPatchType, applyPatch, true, ctx)
 	if err != nil {
 		return fmt.Errorf("failed to apply pending server-side patch: %w", err)
 	}
 
+	removal, err := scalable.PendingServerSidePatchRemoval(patch)
+	if err != nil {
+		return fmt.Errorf("failed to prepare pending server-side patch removal: %w", err)
+	}
+
+	if err = workload.Patch(c.clientsets, types.JSONPatchType, removal, false, ctx); err != nil {
+		return fmt.Errorf("failed to remove pending server-side patch annotation: %w", err)
+	}
+
 	return nil
+}
+
+func pendingPatchWithResourceVersion(patch []byte, resourceVersion string) ([]byte, error) {
+	if resourceVersion == "" {
+		return nil, errPendingPatchResourceVersionRequired
+	}
+
+	var object map[string]json.RawMessage
+	if err := json.Unmarshal(patch, &object); err != nil {
+		return nil, fmt.Errorf("invalid pending server-side patch: %w", err)
+	}
+
+	if object == nil {
+		return nil, errInvalidPendingPatch
+	}
+
+	var metadata map[string]json.RawMessage
+	if err := json.Unmarshal(object["metadata"], &metadata); err != nil {
+		return nil, fmt.Errorf("invalid metadata in pending server-side patch: %w", err)
+	}
+
+	if metadata == nil {
+		return nil, errInvalidPendingPatchMetadata
+	}
+
+	version, err := json.Marshal(resourceVersion)
+	if err != nil {
+		return nil, fmt.Errorf("failed to encode resource version: %w", err)
+	}
+
+	metadata["resourceVersion"] = version
+
+	object["metadata"], err = json.Marshal(metadata)
+	if err != nil {
+		return nil, fmt.Errorf("failed to encode pending patch metadata: %w", err)
+	}
+
+	result, err := json.Marshal(object)
+	if err != nil {
+		return nil, fmt.Errorf("failed to encode pending server-side patch: %w", err)
+	}
+
+	return result, nil
 }
 
 // UpscaleWorkload upscales the workload to the original replicas.
@@ -436,7 +497,7 @@ func (c client) persistWorkload(
 		// Scale up: use JSON patch to clean gokubedownscaler manager
 		patchType = types.JSONPatchType
 
-		jsonPatch, err := scalable.PrependManagedFieldsResetJSONPatch(patchData.JSONPatch, patchData.ManagedFields)
+		jsonPatch, err := scalable.PrependManagedFieldsResetJSONPatch(patchData.JSONPatch, patchData.ManagedFields, workload.GetResourceVersion())
 		if err != nil {
 			return fmt.Errorf("failed to prepend managedFields reset to JSON patch: %w", err)
 		}

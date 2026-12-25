@@ -182,6 +182,7 @@ func (p *postgresql) GeneratePatchDiff(workloadCopy Workload) ([]byte, error) {
 	return generateServerSideApplyPatch(p.Postgresql, pgCopy.Postgresql)
 }
 
+// Patch applies the patch to the PostgreSQL, optionally managing field ownership.
 func (p *postgresql) Patch(
 	clientsets *Clientsets,
 	patchType types.PatchType,

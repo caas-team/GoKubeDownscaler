@@ -54,7 +54,8 @@ func (v *valueScaledWorkload) LogDownscaleSuccessful(summary *scalingSummary, dr
 	v.logDownscaleSuccessful(summary, dryRun, logger)
 }
 
-// ScaleUp scales up the underlying valueScaledResource.
+// ScaleUp restores the saved field value and removes scaling annotations.
+// It returns patch data without persisting changes; a missing saved value is a no-op.
 func (v *valueScaledWorkload) ScaleUp(logger *slog.Logger) (scalingSummary, error) {
 	if logger == nil {
 		logger = slog.Default()
@@ -98,16 +99,12 @@ func (v *valueScaledWorkload) ScaleUp(logger *slog.Logger) (scalingSummary, erro
 	return scalingSummary{IsUpdateNeeded: true, From: currentState, To: originalState, PatchData: patchData}, nil
 }
 
-// ScaleDown scales down the underlying valueScaledResource.
-//
-
+// ScaleDown saves the current field value and sets the resource-specific downtime value.
+// It ignores the replica count and leaves values already at the target unchanged.
+// It returns patch data without persisting changes.
 func (v *valueScaledWorkload) ScaleDown(_ values.Replicas, logger *slog.Logger) (scalingSummary, error) {
 	if logger == nil {
 		logger = slog.Default()
-	}
-
-	if pending, ok := pendingServerSidePatchSummary(v); ok {
-		return pending, nil
 	}
 
 	currentState, targetScaleDownState, err := v.getValue()

@@ -222,6 +222,7 @@ func (s *service) GeneratePatchDiff(workloadCopy Workload) ([]byte, error) {
 	return generateServerSideApplyPatch(s.Service, svcCopy.Service)
 }
 
+// Patch applies the patch to the Service, optionally managing field ownership.
 func (s *service) Patch(
 	clientsets *Clientsets,
 	patchType types.PatchType,

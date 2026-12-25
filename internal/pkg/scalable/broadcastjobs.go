@@ -46,7 +46,7 @@ type broadcastJob struct {
 	*kruisev1beta1.BroadcastJob
 }
 
-// nolint: nonamedreturns // getSuspend gets the current value of the paused field and the target downscale state.
+//nolint:nonamedreturns // named returns distinguish the current and target states.
 func (b *broadcastJob) getSuspend() (currentValue, targetDownscaleState values.Replicas) {
 	currentValue = values.BooleanReplicas(b.Spec.Paused)
 	targetDownscaleState = values.BooleanReplicas(true)
@@ -170,6 +170,7 @@ func (b *broadcastJob) GeneratePatchDiff(workloadCopy Workload) ([]byte, error) 
 	return generateServerSideApplyPatch(b.BroadcastJob, bjCopy.BroadcastJob)
 }
 
+// Patch applies the patch to the BroadcastJob, optionally managing field ownership.
 func (b *broadcastJob) Patch(
 	clientsets *Clientsets,
 	patchType types.PatchType,

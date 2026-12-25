@@ -352,6 +352,7 @@ func (m *mariaDB) Update(clientsets *Clientsets, ctx context.Context) error {
 	return nil
 }
 
+// Patch applies the patch to the MariaDB, optionally managing field ownership.
 func (m *mariaDB) Patch(
 	clientsets *Clientsets,
 	patchType types.PatchType,

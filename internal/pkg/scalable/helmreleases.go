@@ -162,7 +162,7 @@ func (h *helmRelease) GeneratePatchDiff(workloadCopy Workload) ([]byte, error) {
 	return generateServerSideApplyPatch(h.HelmRelease, hCopy.HelmRelease)
 }
 
-// Patch applies a patch to the helmRelease.
+// Patch applies the patch to the HelmRelease, optionally managing field ownership.
 func (h *helmRelease) Patch(
 	clientsets *Clientsets,
 	patchType types.PatchType,

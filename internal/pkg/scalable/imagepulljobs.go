@@ -151,6 +151,7 @@ func (i *imagePullJob) GeneratePatchDiff(workloadCopy Workload) ([]byte, error) 
 	return generateServerSideApplyPatch(i.ImagePullJob, ijCopy.ImagePullJob)
 }
 
+// Patch applies the patch to the ImagePullJob, optionally managing field ownership.
 func (i *imagePullJob) Patch(
 	clientsets *Clientsets,
 	patchType types.PatchType,

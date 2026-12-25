@@ -31,3 +31,49 @@ tests:
       - equal: { path: metadata.namespace, value: team-b }
         template: role.yaml
         documentIndex: 2
+
+  # Server-side scaling needs patch permission for both configured resources and implicit children.
+  - it: permits patching custom workloads and their implicit children
+    set:
+      includedResources: [applications, helmreleases, mongodbcommunities, cnpgclusters, mariadbs, kustomizations]
+    asserts:
+      - contains:
+          path: rules
+          content: { apiGroups: [argoproj.io], resources: [applications], verbs: [get, list, update, patch] }
+        template: clusterrole.yaml
+        documentIndex: 0
+      - contains:
+          path: rules
+          content: { apiGroups: [helm.toolkit.fluxcd.io], resources: [helmreleases], verbs: [get, list, update, patch] }
+        template: clusterrole.yaml
+        documentIndex: 0
+      - contains:
+          path: rules
+          content: { apiGroups: [mongodbcommunity.mongodb.com], resources: [mongodbcommunity], verbs: [get, list, update, patch] }
+        template: clusterrole.yaml
+        documentIndex: 0
+      - contains:
+          path: rules
+          content: { apiGroups: [postgresql.cnpg.io], resources: [clusters], verbs: [get, list, update, patch] }
+        template: clusterrole.yaml
+        documentIndex: 0
+      - contains:
+          path: rules
+          content: { apiGroups: [k8s.mariadb.com], resources: [mariadbs], verbs: [get, list, update, patch] }
+        template: clusterrole.yaml
+        documentIndex: 0
+      - contains:
+          path: rules
+          content: { apiGroups: [kustomize.toolkit.fluxcd.io], resources: [kustomizations], verbs: [get, list, update, patch] }
+        template: clusterrole.yaml
+        documentIndex: 0
+      - contains:
+          path: rules
+          content: { apiGroups: [apps], resources: [statefulsets], verbs: [get, list, update, patch] }
+        template: clusterrole.yaml
+        documentIndex: 0
+      - contains:
+          path: rules
+          content: { apiGroups: [apps], resources: [deployments], verbs: [get, list, update, patch] }
+        template: clusterrole.yaml
+        documentIndex: 0

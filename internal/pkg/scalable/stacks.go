@@ -167,6 +167,7 @@ func (s *stack) GeneratePatchDiff(workloadCopy Workload) ([]byte, error) {
 	return generateServerSideApplyPatch(s.Stack, stCopy.Stack)
 }
 
+// Patch applies the patch to the Stack, optionally managing field ownership.
 func (s *stack) Patch(
 	clientsets *Clientsets,
 	patchType types.PatchType,

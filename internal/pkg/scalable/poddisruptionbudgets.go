@@ -99,7 +99,8 @@ func (p *podDisruptionBudget) setMaxUnavailable(targetMaxUnavailable values.Repl
 	p.Spec.MaxUnavailable = &maxUnavailable
 }
 
-// ScaleUp scales the resource up.
+// ScaleUp restores the saved maxUnavailable or minAvailable value and removes scaling annotations.
+// It returns patch data without persisting changes; a missing saved value is a no-op.
 func (p *podDisruptionBudget) ScaleUp(logger *slog.Logger) (scalingSummary, error) {
 	if logger == nil {
 		logger = slog.Default()
@@ -156,16 +157,11 @@ func (p *podDisruptionBudget) ScaleUp(logger *slog.Logger) (scalingSummary, erro
 	return summary, nil
 }
 
-// ScaleDown scales the resource down.
-//
-
+// ScaleDown saves the current maxUnavailable or minAvailable value and sets the target.
+// It returns patch data without persisting changes; an unchanged or absent value is a no-op.
 func (p *podDisruptionBudget) ScaleDown(downscaleReplicas values.Replicas, logger *slog.Logger) (scalingSummary, error) {
 	if logger == nil {
 		logger = slog.Default()
-	}
-
-	if pending, ok := pendingServerSidePatchSummary(p); ok {
-		return pending, nil
 	}
 
 	var (
@@ -288,7 +284,7 @@ func (p *podDisruptionBudget) Update(clientsets *Clientsets, ctx context.Context
 	return nil
 }
 
-// Patch applies a patch to the PodDisruptionBudget and manages the downscaler's field ownership.
+// Patch applies the patch to the PodDisruptionBudget, optionally managing field ownership.
 func (p *podDisruptionBudget) Patch(
 	clientsets *Clientsets,
 	patchType types.PatchType,

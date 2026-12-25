@@ -624,7 +624,7 @@ func mutateWorkload(
 		), err
 	}
 
-	_, err = workloadCopy.ScaleDown(downscaleReplicas, nil)
+	summary, err := workloadCopy.ScaleDown(downscaleReplicas, nil)
 	if err != nil {
 		admissionMetrics.UpdateValidateWorkloadAdmissionRequestsTotal(metricsEnabled, false, true, workload.GetNamespace())
 
@@ -636,6 +636,11 @@ func mutateWorkload(
 			true,
 			dryRun,
 		), err
+	}
+
+	if !summary.IsUpdateNeeded {
+		admissionMetrics.UpdateValidateWorkloadAdmissionRequestsTotal(metricsEnabled, false, false, workload.GetNamespace())
+		return newReviewResponse(review.Request.UID, true, http.StatusAccepted, "workload already scaled down", false, dryRun), nil
 	}
 
 	patch, err := workload.GenerateJSONDiff(workloadCopy)

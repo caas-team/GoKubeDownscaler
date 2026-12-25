@@ -304,6 +304,7 @@ Create defined permissions for roles
     - get
     - list
     - update
+    - patch
 {{- end }}
 {{- if eq $resource "horizontalpodautoscalers" }}
 - apiGroups:
@@ -350,6 +351,7 @@ Create defined permissions for roles
     - get
     - list
     - update
+    - patch
 {{- end }}
 {{- if eq $resource "scaledobjects" }}
 - apiGroups:
@@ -459,6 +461,7 @@ Create defined permissions for roles
     - get
     - list
     - update
+    - patch
 {{- end }}
 {{- if eq $resource "cnpgclusters" }}
 - apiGroups:
@@ -469,6 +472,7 @@ Create defined permissions for roles
     - get
     - list
     - update
+    - patch
 {{- end }}
 {{- if eq $resource "mariadbs" }}
 - apiGroups:
@@ -479,6 +483,7 @@ Create defined permissions for roles
     - get
     - list
     - update
+    - patch
 {{- end }}
 {{- if eq $resource "kustomizations" }}
 - apiGroups:
@@ -489,6 +494,7 @@ Create defined permissions for roles
     - get
     - list
     - update
+    - patch
 {{- end }}
 {{- if eq $resource "kafkaconnects" }}
 - apiGroups:
@@ -605,6 +611,7 @@ Create defined permissions for roles
     - get
     - list
     - update
+    - patch
 {{- end }}
 {{- if and (has "mariadbs" .Values.includedResources) (not (has "deployments" .Values.includedResources)) }}
 - apiGroups:
@@ -615,6 +622,7 @@ Create defined permissions for roles
     - get
     - list
     - update
+    - patch
 {{- end }}
 {{- end }}
 

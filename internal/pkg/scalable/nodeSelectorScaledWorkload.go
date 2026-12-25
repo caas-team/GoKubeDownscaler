@@ -22,7 +22,7 @@ type nodeSelectorScaledResource interface {
 	scalableResource
 	// Update updates the resource with all changes made to it. It should only be called once on a resource.
 	Update(clientsets *Clientsets, ctx context.Context) error
-	// Patch applies a patch to the resource.
+	// Patch applies the supplied patch, optionally managing the downscaler's field ownership.
 	Patch(clientsets *Clientsets, patchType types.PatchType, patchData []byte, manageFields bool, ctx context.Context) error
 	// getNodeSelector gets the node selector of the resource.
 	getNodeSelector() map[string]string
@@ -32,9 +32,10 @@ type nodeSelectorScaledResource interface {
 	getResourcesRequests(_ int32) *metrics.SavedResources
 	// Copy creates a deep copy of the resource.
 	Copy() (Workload, error)
-	// GenerateJSONDiff compares the resource with another resource and returns the differences as a jsondiff.Patch.
+	// GenerateJSONDiff returns JSON Patch operations that transform this resource into workloadCopy.
 	GenerateJSONDiff(workloadCopy Workload) (jsondiff.Patch, error)
-	// GeneratePatchDiff compares the resource with another resource and returns the JSON patch bytes.
+	// GeneratePatchDiff returns a server-side apply configuration for changes to workloadCopy.
+	// It includes object identity but does not encode field deletions.
 	GeneratePatchDiff(workloadCopy Workload) ([]byte, error)
 }
 
@@ -43,7 +44,8 @@ type nodeSelectorScaledWorkload struct {
 	nodeSelectorScaledResource
 }
 
-// ScaleUp scales up the underlying nodeSelectorScaledResource.
+// ScaleUp removes the downscaler's node selector and scaling annotations when a saved marker exists.
+// It returns patch data without persisting changes; a missing marker is a no-op.
 func (r *nodeSelectorScaledWorkload) ScaleUp(logger *slog.Logger) (scalingSummary, error) {
 	if logger == nil {
 		logger = slog.Default()
@@ -74,14 +76,12 @@ func (r *nodeSelectorScaledWorkload) ScaleUp(logger *slog.Logger) (scalingSummar
 	return summary, nil
 }
 
-// ScaleDown scales down the underlying nodeSelectorScaledResource.
+// ScaleDown adds the match-none node selector and saves a marker for restoration.
+// It ignores the replica count and leaves an existing match-none selector unchanged.
+// It returns patch data without persisting changes.
 func (r *nodeSelectorScaledWorkload) ScaleDown(downscaleReplicas values.Replicas, logger *slog.Logger) (scalingSummary, error) {
 	if logger == nil {
 		logger = slog.Default()
-	}
-
-	if pending, ok := pendingServerSidePatchSummary(r); ok {
-		return pending, nil
 	}
 
 	workloadCopy, err := r.Copy()

@@ -83,7 +83,7 @@ func (a *application) isSuspended() bool {
 
 // getSuspend gets the current value of the suspend field on the application and the target downscale state for it.
 //
-// nolint: nonamedreturns // required to better understand the function
+//nolint:nonamedreturns // required to better understand the function
 func (a *application) getSuspend() (currentValue, targetDownscaleState values.Replicas) {
 	return values.BooleanReplicas(a.isSuspended()), values.BooleanReplicas(true)
 }
@@ -175,7 +175,7 @@ func (a *application) GeneratePatchDiff(workloadCopy Workload) ([]byte, error) {
 	return generateServerSideApplyPatch(a.Application, aCopy.Application)
 }
 
-// Patch applies a patch to the application.
+// Patch applies the patch to the Application, optionally managing field ownership.
 func (a *application) Patch(
 	clientsets *Clientsets,
 	patchType types.PatchType,

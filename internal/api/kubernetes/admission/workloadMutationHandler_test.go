@@ -16,10 +16,12 @@ import (
 	"github.com/caas-team/gokubedownscaler/internal/pkg/scalable"
 	"github.com/caas-team/gokubedownscaler/internal/pkg/util"
 	"github.com/caas-team/gokubedownscaler/internal/pkg/values"
+	jsonpatch "github.com/evanphx/json-patch/v5"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 	admissionv1 "k8s.io/api/admission/v1"
+	appsv1 "k8s.io/api/apps/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	k8sruntime "k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/types"
@@ -75,13 +77,13 @@ func (m *MockClient) GetScaledObjects(namespace string, ctx context.Context) ([]
 	return args.Get(0).([]scalable.Workload), args.Error(1)
 }
 
-func newAdmissionRequests(t *testing.T, uid, kind, namespace string, rawJSON []byte) *http.Request {
+func newDeploymentAdmissionRequest(t *testing.T, uid, namespace string, rawJSON []byte) *http.Request {
 	t.Helper()
 
 	admissionReview := admissionv1.AdmissionReview{
 		Request: &admissionv1.AdmissionRequest{
 			UID:       types.UID(uid),
-			Kind:      metav1.GroupVersionKind{Kind: kind},
+			Kind:      metav1.GroupVersionKind{Kind: "Deployment"},
 			Namespace: namespace,
 			Object: k8sruntime.RawExtension{
 				Raw: rawJSON,
@@ -100,7 +102,7 @@ func newAdmissionRequests(t *testing.T, uid, kind, namespace string, rawJSON []b
 func newDeploymentRequestWithoutLabels(t *testing.T, namespace string) *http.Request {
 	t.Helper()
 
-	return newAdmissionRequests(t, "valid-uid", "Deployment", namespace, []byte(`{
+	return newDeploymentAdmissionRequest(t, "valid-uid", namespace, []byte(`{
 		"apiVersion":"apps/v1",
 		"kind":"Deployment",
 		"metadata":{
@@ -118,11 +120,10 @@ func newDeploymentRequestWithoutLabels(t *testing.T, namespace string) *http.Req
 	}`))
 }
 
-// nolint: unparam//in the future it could be useful to have this parameter
 func newDeploymentRequestWithLabels(t *testing.T, namespace string) *http.Request {
 	t.Helper()
 
-	return newAdmissionRequests(t, "valid-uid", "Deployment", namespace, []byte(`{
+	return newDeploymentAdmissionRequest(t, "valid-uid", namespace, []byte(`{
 		"apiVersion":"apps/v1",
 		"kind":"Deployment",
 		"metadata":{
@@ -144,7 +145,7 @@ func newDeploymentRequestWithLabels(t *testing.T, namespace string) *http.Reques
 func newDeploymentRequestWithExcludeAnnotationTrue(t *testing.T, namespace string) *http.Request {
 	t.Helper()
 
-	return newAdmissionRequests(t, "valid-uid", "Deployment", namespace, []byte(`{
+	return newDeploymentAdmissionRequest(t, "valid-uid", namespace, []byte(`{
 		"apiVersion":"apps/v1",
 		"kind":"Deployment",
 		"metadata":{
@@ -202,6 +203,163 @@ func newHandlerWithMocks(mockClient *MockClient) *WorkloadMutationHandler {
 		map[string]struct{}{"deployments": {}, "scaledobjects": {}}, false, false,
 		nil, false, nil,
 	)
+}
+
+// TestMutationPendingServerSidePatch covers the webhook's pending-patch lifecycle and no-op paths.
+func TestMutationPendingServerSidePatch(t *testing.T) {
+	t.Parallel()
+
+	const pendingAnnotation = "downscaler/need-field-management"
+	const originalAnnotation = "downscaler/original-replicas"
+
+	mutate := func(t *testing.T, raw []byte, serverSide, dryRun bool) []byte {
+		t.Helper()
+
+		workload, err := scalable.ParseWorkloadFromRawObject("deployment", raw)
+		require.NoError(t, err)
+
+		review := &admissionv1.AdmissionReview{Request: &admissionv1.AdmissionRequest{UID: "test"}}
+		response, err := mutateWorkload(workload, review, values.AbsoluteReplicas(0), dryRun, false, serverSide, nil)
+		require.NoError(t, err)
+		require.True(t, response.Response.Allowed)
+		require.Equal(t, types.UID("test"), response.Response.UID)
+
+		if len(response.Response.Patch) == 0 {
+			return raw
+		}
+
+		require.Equal(t, admissionv1.PatchTypeJSONPatch, *response.Response.PatchType)
+		patch, err := jsonpatch.DecodePatch(response.Response.Patch)
+		require.NoError(t, err)
+		result, err := patch.Apply(raw)
+		require.NoError(t, err)
+
+		return result
+	}
+
+	initial := []byte(`{"apiVersion":"apps/v1","kind":"Deployment","metadata":{"name":"demo","namespace":"default"},"spec":{"replicas":3}}`)
+
+	t.Run("mutation stores an applicable patch and preserves it on reinvocation", func(t *testing.T) {
+		t.Parallel()
+
+		mutated := mutate(t, initial, true, false)
+		var deployment appsv1.Deployment
+		require.NoError(t, json.Unmarshal(mutated, &deployment))
+		require.EqualValues(t, 0, *deployment.Spec.Replicas)
+		require.Equal(t, "3", deployment.Annotations[originalAnnotation])
+		pending := deployment.Annotations[pendingAnnotation]
+		require.NotEmpty(t, pending)
+		assert.JSONEq(t, `{
+			"apiVersion":"apps/v1","kind":"Deployment",
+			"metadata":{"name":"demo","namespace":"default","annotations":{"downscaler/original-replicas":"3"}},
+			"spec":{"replicas":0}
+		}`, pending)
+
+		// Reinvocation must not replace the patch before the downscaler applies it.
+		reinvoked := mutate(t, mutated, true, false)
+		require.NoError(t, json.Unmarshal(reinvoked, &deployment))
+		assert.Equal(t, pending, deployment.Annotations[pendingAnnotation])
+
+		*deployment.Spec.Replicas = 5
+		updated, err := json.Marshal(deployment)
+		require.NoError(t, err)
+		updated = mutate(t, updated, true, false)
+		require.NoError(t, json.Unmarshal(updated, &deployment))
+		assert.EqualValues(t, 0, *deployment.Spec.Replicas)
+		assert.Equal(t, "5", deployment.Annotations[originalAnnotation])
+		const expectedUpdatedPatch = `{
+			"apiVersion":"apps/v1","kind":"Deployment",
+			"metadata":{"name":"demo","namespace":"default","annotations":{"downscaler/original-replicas":"5"}},
+			"spec":{"replicas":0}
+		}`
+		assert.JSONEq(t, expectedUpdatedPatch, deployment.Annotations[pendingAnnotation])
+
+		// A later apply must retain the saved replicas even if the manager already owns fields.
+		delete(deployment.Annotations, pendingAnnotation)
+		deployment.ManagedFields = []metav1.ManagedFieldsEntry{{Manager: "gokubedownscaler", Operation: metav1.ManagedFieldsOperationApply}}
+		*deployment.Spec.Replicas = 5
+		updated, err = json.Marshal(deployment)
+		require.NoError(t, err)
+		updated = mutate(t, updated, true, false)
+		require.NoError(t, json.Unmarshal(updated, &deployment))
+		assert.JSONEq(t, expectedUpdatedPatch, deployment.Annotations[pendingAnnotation])
+	})
+
+	tests := []struct {
+		name         string
+		raw          []byte
+		serverSide   bool
+		dryRun       bool
+		wantReplicas int32
+		unchanged    bool
+	}{
+		{
+			name: "already at target without annotations",
+			raw: []byte(`{
+				"apiVersion":"apps/v1","kind":"Deployment",
+				"metadata":{"name":"demo","namespace":"default"},"spec":{"replicas":0}
+			}`),
+			serverSide:   true,
+			wantReplicas: 0,
+			unchanged:    true,
+		},
+		{name: "field management disabled", raw: initial, wantReplicas: 0},
+		{name: "dry run", raw: initial, serverSide: true, dryRun: true, wantReplicas: 3, unchanged: true},
+	}
+	for _, testCase := range tests {
+		t.Run(testCase.name, func(t *testing.T) {
+			t.Parallel()
+
+			mutated := mutate(t, testCase.raw, testCase.serverSide, testCase.dryRun)
+			if testCase.unchanged {
+				assert.JSONEq(t, string(testCase.raw), string(mutated))
+			}
+			var deployment appsv1.Deployment
+			require.NoError(t, json.Unmarshal(mutated, &deployment))
+			require.NotNil(t, deployment.Spec.Replicas)
+			assert.Equal(t, testCase.wantReplicas, *deployment.Spec.Replicas)
+			assert.NotContains(t, deployment.Annotations, pendingAnnotation)
+		})
+	}
+}
+
+// TestHandleWorkloadMutationReturnsPendingPatch checks the complete admission response and its JSON patch.
+func TestHandleWorkloadMutationReturnsPendingPatch(t *testing.T) {
+	t.Parallel()
+
+	raw := []byte(`{
+		"apiVersion":"apps/v1","kind":"Deployment",
+		"metadata":{"name":"demo","namespace":"default","labels":{"app":"demo"}},"spec":{"replicas":3}
+	}`)
+	scope := values.NewScope()
+	scope.DownscaleReplicas = values.AbsoluteReplicas(0)
+	require.NoError(t, scope.ForceDowntime.Set("always"))
+
+	mockClient := &MockClient{}
+	mockClient.On("GetNamespaceScope", "default", mock.Anything).Return(namespaceScope(scope), nil).Once()
+	handler := newHandlerWithMocks(mockClient)
+	handler.includeResourcesSet = map[string]struct{}{"deployments": {}}
+	handler.serverSidePatching = true
+
+	recorder := httptest.NewRecorder()
+	handler.HandleWorkloadMutation(t.Context(), recorder, newDeploymentAdmissionRequest(t, "request-id", "default", raw))
+	require.Equal(t, http.StatusOK, recorder.Code)
+	var review admissionv1.AdmissionReview
+	require.NoError(t, json.Unmarshal(recorder.Body.Bytes(), &review))
+	require.NotNil(t, review.Response)
+	require.True(t, review.Response.Allowed)
+	require.Equal(t, types.UID("request-id"), review.Response.UID)
+	require.NotNil(t, review.Response.PatchType)
+	require.Equal(t, admissionv1.PatchTypeJSONPatch, *review.Response.PatchType)
+	patch, err := jsonpatch.DecodePatch(review.Response.Patch)
+	require.NoError(t, err)
+	mutated, err := patch.Apply(raw)
+	require.NoError(t, err)
+	var deployment appsv1.Deployment
+	require.NoError(t, json.Unmarshal(mutated, &deployment))
+	require.EqualValues(t, 0, *deployment.Spec.Replicas)
+	require.NotEmpty(t, deployment.Annotations["downscaler/need-field-management"])
+	mockClient.AssertExpectations(t)
 }
 
 //nolint:dupl // duplication could be improved later

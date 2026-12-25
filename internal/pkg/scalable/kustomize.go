@@ -162,7 +162,7 @@ func (k *kustomization) GeneratePatchDiff(workloadCopy Workload) ([]byte, error)
 	return generateServerSideApplyPatch(k.Kustomization, kCopy.Kustomization)
 }
 
-// Patch applies a patch to the kustomization.
+// Patch applies the patch to the Kustomization, optionally managing field ownership.
 func (k *kustomization) Patch(
 	clientsets *Clientsets,
 	patchType types.PatchType,

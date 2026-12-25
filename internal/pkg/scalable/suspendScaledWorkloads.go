@@ -14,7 +14,7 @@ import (
 
 // suspendScaledResource provides all the functions needed to scale a resource which is scaled by setting a suspend field.
 //
-// nolint: interfacebloat // This interface is intentionally large to provide all the functions needed to suspend and resume a resource.
+//nolint:interfacebloat // This interface provides the functions needed to suspend and resume a resource.
 type suspendScaledResource interface {
 	scalableResource
 	// Update updates the resource with all changes made to it. It should only be called once on a resource
@@ -69,7 +69,9 @@ func (r *suspendScaledWorkload) GetChildren(ctx context.Context, clientsets *Cli
 	return children, nil
 }
 
-// ScaleUp scales up the underlying suspendScaledResource.
+// ScaleUp restores the state in the original-replicas annotation and removes it and any
+// pending-patch annotation. It returns patch data without persisting changes; a missing
+// original state is a no-op, while an invalid one returns an error.
 func (r *suspendScaledWorkload) ScaleUp(logger *slog.Logger) (scalingSummary, error) {
 	if logger == nil {
 		logger = slog.Default()
@@ -136,16 +138,13 @@ func (r *suspendScaledWorkload) shouldSkipScaleDown(
 	return true, metrics.NewSavedResources(0, 0), nil
 }
 
-// ScaleDown scales down the underlying suspendScaledResource.
-//
-
+// ScaleDown suspends the resource and saves its previous state in the original-replicas
+// annotation. It ignores the replica count and returns patch data without persisting changes.
+// Already-suspended resources are unchanged; saved resources are reported only when an
+// original state was recorded.
 func (r *suspendScaledWorkload) ScaleDown(_ values.Replicas, logger *slog.Logger) (scalingSummary, error) {
 	if logger == nil {
 		logger = slog.Default()
-	}
-
-	if pending, ok := pendingServerSidePatchSummary(r); ok {
-		return pending, nil
 	}
 
 	currentState, targetScaleDownState := r.getSuspend()

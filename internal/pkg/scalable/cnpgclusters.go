@@ -223,6 +223,7 @@ func (c *cnpgCluster) Update(clientsets *Clientsets, ctx context.Context) error 
 	return nil
 }
 
+// Patch applies the patch to the CNPG Cluster, optionally managing field ownership.
 func (c *cnpgCluster) Patch(
 	clientsets *Clientsets,
 	patchType types.PatchType,

@@ -156,7 +156,8 @@ func MustScaleChildren(workload Workload) bool {
 }
 
 // scalableResource provides all functions needed to scale any type of resource.
-// nolint:interfacebloat // this interface is used to define functions needed by scalable resources.
+//
+//nolint:interfacebloat // this interface is used to define functions needed by scalable resources.
 type scalableResource interface {
 	// GetAnnotations gets the annotations of the resource
 	GetAnnotations() map[string]string
@@ -166,6 +167,8 @@ type scalableResource interface {
 	GetName() string
 	// GetUID gets the uid of the workload
 	GetUID() types.UID
+	// GetResourceVersion gets the resource version of the workload.
+	GetResourceVersion() string
 	// GetLabels gets the labels of the workload
 	GetLabels() map[string]string
 	// GetCreationTimestamp gets the creation timestamp of the workload
@@ -183,7 +186,6 @@ type scalableResource interface {
 }
 
 // Workload provides all functions needed to scale the workload.
-// nolint:interfacebloat // this interface is used to define functions needed by scalable workloads.
 type Workload interface {
 	scalableResource
 	// Update updates the resource with all changes made to it. It should only be called once on a resource

@@ -167,6 +167,7 @@ func (p *prometheus) GeneratePatchDiff(workloadCopy Workload) ([]byte, error) {
 	return generateServerSideApplyPatch(p.Prometheus, promCopy.Prometheus)
 }
 
+// Patch applies the patch to the Prometheus resource, optionally managing field ownership.
 func (p *prometheus) Patch(
 	clientsets *Clientsets,
 	patchType types.PatchType,

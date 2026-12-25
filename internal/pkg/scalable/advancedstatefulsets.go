@@ -295,6 +295,7 @@ func savedResourcesFromContainers(containers []corev1.Container, diffReplicas in
 	return metrics.NewSavedResources(totalCPU*float64(diffReplicas), totalMemory*float64(diffReplicas))
 }
 
+// Patch applies the patch to the AdvancedStatefulSet, optionally managing field ownership.
 func (s *advancedStatefulSet) Patch(
 	clientsets *Clientsets,
 	patchType types.PatchType,
@@ -322,6 +323,7 @@ func (s *advancedStatefulSet) Patch(
 	return nil
 }
 
+// Patch applies the patch to the v1alpha1 AdvancedStatefulSet, optionally managing field ownership.
 func (s *advancedStatefulSetV1alpha1) Patch(
 	clientsets *Clientsets,
 	patchType types.PatchType,

@@ -180,7 +180,7 @@ func sumContainerRequests(containers []v1.Container) (totalSavedCPU, totalSavedM
 	return totalSavedCPU, totalSavedMemory
 }
 
-// nolint: nonamedreturns // getSuspend gets the current value of the paused field and the target downscale state.
+//nolint:nonamedreturns // named returns distinguish the current and target states.
 func (c *advancedCronJob) getSuspend() (currentValue, targetDownscaleState values.Replicas) {
 	current := false
 	if c.Spec.Paused != nil {
@@ -278,6 +278,7 @@ func (c *advancedCronJob) GeneratePatchDiff(workloadCopy Workload) ([]byte, erro
 	return generateServerSideApplyPatch(c.AdvancedCronJob, acjCopy.AdvancedCronJob)
 }
 
+// Patch applies the patch to the AdvancedCronJob, optionally managing field ownership.
 func (c *advancedCronJob) Patch(
 	clientsets *Clientsets,
 	patchType types.PatchType,

@@ -166,6 +166,7 @@ func (g *gateway) GeneratePatchDiff(workloadCopy Workload) ([]byte, error) {
 	return generateServerSideApplyPatch(g.Gateway, gtwCopy.Gateway)
 }
 
+// Patch applies the patch to the Gateway, optionally managing field ownership.
 func (g *gateway) Patch(
 	clientsets *Clientsets,
 	patchType types.PatchType,

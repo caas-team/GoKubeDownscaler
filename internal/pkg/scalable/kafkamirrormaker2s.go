@@ -187,6 +187,7 @@ func (k *kafkaMirrorMaker2) Update(clientsets *Clientsets, ctx context.Context) 
 	return nil
 }
 
+// Patch applies the patch to the KafkaMirrorMaker2, optionally managing field ownership.
 func (k *kafkaMirrorMaker2) Patch(
 	clientsets *Clientsets,
 	patchType types.PatchType,

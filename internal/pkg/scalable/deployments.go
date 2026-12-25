@@ -105,8 +105,7 @@ func (d *deployment) Update(clientsets *Clientsets, ctx context.Context) error {
 	return nil
 }
 
-// Patch applies a patch to the Deployment. Downscaling uses ApplyPatchType to record
-// this controller as the field manager; upscaling uses JSONPatchType and clears managed fields.
+// Patch applies the patch to the Deployment, optionally managing field ownership.
 func (d *deployment) Patch(
 	clientsets *Clientsets,
 	patchType types.PatchType,

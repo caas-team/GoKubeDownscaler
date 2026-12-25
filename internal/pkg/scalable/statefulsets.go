@@ -167,6 +167,7 @@ func (s *statefulSet) GeneratePatchDiff(workloadCopy Workload) ([]byte, error) {
 	return generateServerSideApplyPatch(s.StatefulSet, stsCopy.StatefulSet)
 }
 
+// Patch applies the patch to the StatefulSet, optionally managing field ownership.
 func (s *statefulSet) Patch(
 	clientsets *Clientsets,
 	patchType types.PatchType,

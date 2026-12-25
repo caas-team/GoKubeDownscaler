@@ -132,7 +132,7 @@ func (c *cronJob) getSavedResourcesRequests() *metrics.SavedResources {
 	return metrics.NewSavedResources(totalSavedCPU, totalSavedMemory)
 }
 
-// nolint: nonamedreturns // getSuspend gets the current value of the suspend field on the cronJob and the target downscale state for it.
+//nolint:nonamedreturns // named returns distinguish the current and target states.
 func (c *cronJob) getSuspend() (currentValue, targetDownscaleState values.Replicas) {
 	current := false
 	if c.Spec.Suspend != nil {
@@ -232,6 +232,7 @@ func (c *cronJob) GeneratePatchDiff(workloadCopy Workload) ([]byte, error) {
 	return generateServerSideApplyPatch(c.CronJob, cjCopy.CronJob)
 }
 
+// Patch applies the patch to the CronJob, optionally managing field ownership.
 func (c *cronJob) Patch(
 	clientsets *Clientsets,
 	patchType types.PatchType,
