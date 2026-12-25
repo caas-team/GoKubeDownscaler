@@ -54,6 +54,7 @@ repos:
         files: \.(md|mdx)$
       - id: eslint
         name: Run ESLint
-        entry: npx eslint --fix --config=website/eslint.config.mjs "website/**/*.{js,jsx,ts,tsx,cts,cjs,mdx}"
+        entry: npm --prefix website run lint
         language: system
         files: website/.*\.(js|jsx|ts|tsx|cts|cjs|mdx)$
+        pass_filenames: false # the lint script checks every file
