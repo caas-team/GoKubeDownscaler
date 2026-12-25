@@ -247,7 +247,7 @@ func TestScaleWorkloads_WaitsForAllWorkloads(t *testing.T) {
 	mockWorkload.On("GetName").Return("test-workload")
 
 	mockClient := new(MockClient)
-	mockClient.On("UpscaleWorkload", mockWorkload, mock.Anything, mock.Anything).
+	mockClient.On("UpscaleWorkload", mockWorkload, mock.Anything, mock.Anything, mock.Anything).
 		Run(func(mock.Arguments) {
 			time.Sleep(50 * time.Millisecond)
 			scaled.Add(1)
