@@ -96,6 +96,7 @@ type service struct {
 
 // setValue sets the value on the resource. Changes won't be made on Kubernetes until update() is called.
 func (s *service) setValue(value values.Replicas) error {
+	// setValue mainly targets LoadBalancer or ClusterIP
 	// NodePort and ExternalName are only set to restore Services which earlier versions switched to ClusterIP
 	switch serviceType := corev1.ServiceType(value.String()); serviceType {
 	case corev1.ServiceTypeClusterIP, corev1.ServiceTypeLoadBalancer, corev1.ServiceTypeNodePort, corev1.ServiceTypeExternalName:
