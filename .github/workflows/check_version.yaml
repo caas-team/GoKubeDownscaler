@@ -38,6 +38,20 @@ jobs:
           version_change=$(git diff HEAD~1 HEAD -- deployments/chart/Chart.yaml | grep -qe "^[+-]version: " && echo "version changed" || echo "version didn't change")
           echo "version_change=$version_change" >> $GITHUB_OUTPUT
 
+      - name: Validate release source
+        if: ${{ steps.check_for_appVersion_change.outputs.app_version_change == 'appVersion changed' }}
+        env:
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          app_version=$(yq e '.appVersion' ./deployments/chart/Chart.yaml)
+          IFS='.' read -r major minor patch <<< "$app_version"
+
+          # Patch releases must be made on their release branch so the tagged commit matches that line.
+          if [ "$patch" != "0" ] && [ "$REF_NAME" != "release/${major}.${minor}" ]; then
+            echo "::error::Patch release ${app_version} must be pushed to release/${major}.${minor}, not ${REF_NAME}."
+            exit 1
+          fi
+
       - name: Extract Chart Version
         id: chart_version
         run: |

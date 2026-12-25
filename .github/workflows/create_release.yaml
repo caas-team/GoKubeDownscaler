@@ -16,6 +16,8 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
 
       - name: Create release branch for major/minor releases
         env:
@@ -43,10 +45,48 @@ jobs:
           git switch --create "$branch"
           git push --set-upstream origin "$branch"
 
+      # Temporary: GitHub's default previous tag is wrong for 1.4.x.
+      # Remove this step and the 1.4 release step once 1.4 is no longer supported.
+      - name: Generate 1.4 release notes
+        if: ${{ startsWith(inputs.appVersion, '1.4.') }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: v${{ inputs.appVersion }}
+          SHA: ${{ github.sha }}
+        run: |
+          previous=""
+          for tag in $(git tag --merged "$SHA" --list 'v*' --sort=-v:refname); do
+            if [ "$tag" != "$TAG" ]; then
+              previous="$tag"
+              break
+            fi
+          done
+
+          args=(-f tag_name="$TAG" -f target_commitish="$SHA")
+          if [ -n "$previous" ]; then
+            args+=(-f previous_tag_name="$previous")
+          fi
+
+          gh api "repos/${GITHUB_REPOSITORY}/releases/generate-notes" "${args[@]}" --jq .body > release-notes.md
+          echo "Previous tag: ${previous:-none}" >> "$GITHUB_STEP_SUMMARY"
+
       - name: Create GitHub Release
+        if: ${{ !startsWith(inputs.appVersion, '1.4.') }}
         id: create_release
         uses: ncipollo/release-action@v1
         with:
           tag: v${{ inputs.appVersion }}
+          # Tag the commit that bumped appVersion, not the default branch HEAD.
+          commit: ${{ github.sha }}
           name: v${{ inputs.appVersion }}
           generateReleaseNotes: true
+
+      # Temporary: delete together with the "Generate 1.4 release notes" step once 1.4 is no longer supported.
+      - name: Create GitHub Release with 1.4 notes
+        if: ${{ startsWith(inputs.appVersion, '1.4.') }}
+        uses: ncipollo/release-action@v1
+        with:
+          tag: v${{ inputs.appVersion }}
+          commit: ${{ github.sha }}
+          name: v${{ inputs.appVersion }}
+          bodyFile: release-notes.md
