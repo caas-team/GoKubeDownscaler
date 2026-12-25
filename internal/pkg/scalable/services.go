@@ -96,15 +96,16 @@ type service struct {
 
 // setValue sets the value on the resource. Changes won't be made on Kubernetes until update() is called.
 func (s *service) setValue(value values.Replicas) error {
-	// only allow LoadBalancer or ClusterIP
-	if value.String() != string(corev1.ServiceTypeLoadBalancer) && value.String() != string(corev1.ServiceTypeClusterIP) {
-		allowed := fmt.Sprintf("%s or %s", string(corev1.ServiceTypeLoadBalancer), string(corev1.ServiceTypeClusterIP))
-		return newUnexpectedOriginalReplicasError(allowed, value)
+	// setValue mainly targets LoadBalancer or ClusterIP
+	// NodePort and ExternalName are only set to restore Services which earlier versions switched to ClusterIP
+	switch serviceType := corev1.ServiceType(value.String()); serviceType {
+	case corev1.ServiceTypeClusterIP, corev1.ServiceTypeLoadBalancer, corev1.ServiceTypeNodePort, corev1.ServiceTypeExternalName:
+		s.Spec.Type = serviceType
+
+		return nil
+	default:
+		return newUnexpectedOriginalReplicasError("ClusterIP, LoadBalancer, NodePort or ExternalName", value)
 	}
-
-	s.Spec.Type = corev1.ServiceType(value.String())
-
-	return nil
 }
 
 // getValue gets the current value of the resource and the value used for downscaling,
@@ -112,6 +113,12 @@ func (s *service) setValue(value values.Replicas) error {
 //nolint:nonamedreturns //required to better understand the function
 func (s *service) getValue() (currentValue, downscalingValue values.Replicas, err error) {
 	currentValue = values.StringReplicas(s.Spec.Type)
+
+	// only LoadBalancer Services are downscaled, the others already are at their downscaled state
+	if s.Spec.Type != corev1.ServiceTypeLoadBalancer {
+		return currentValue, currentValue, nil
+	}
+
 	downscalingValue = values.StringReplicas(corev1.ServiceTypeClusterIP)
 
 	return currentValue, downscalingValue, nil
