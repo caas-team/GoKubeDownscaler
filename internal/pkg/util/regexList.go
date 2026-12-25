@@ -9,6 +9,12 @@ import (
 type RegexList []*regexp.Regexp
 
 func (r *RegexList) Set(text string) error {
+	if strings.TrimSpace(text) == "" {
+		*r = RegexList{}
+
+		return nil
+	}
+
 	entries := strings.Split(text, ",")
 	*r = make(RegexList, 0, len(entries))
 

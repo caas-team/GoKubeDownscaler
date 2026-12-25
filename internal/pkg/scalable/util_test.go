@@ -18,6 +18,24 @@ import (
 	"k8s.io/apimachinery/pkg/util/intstr"
 )
 
+func TestFilterScopeCandidatesIncludeWins(t *testing.T) {
+	t.Parallel()
+
+	workload := &replicaScaledWorkload{&deployment{Deployment: &appsv1.Deployment{
+		ObjectMeta: metav1.ObjectMeta{Name: "deployment", Namespace: "kube-system"},
+	}}}
+	excludedNamespaces := util.ExcludeNamespaceFilter{
+		Namespaces: util.RegexList{regexp.MustCompile("kube-system")},
+	}
+
+	assert.Empty(t, FilterScopeCandidates([]Workload{workload}, nil, nil, excludedNamespaces))
+	assert.Equal(
+		t,
+		[]Workload{workload},
+		FilterScopeCandidates([]Workload{workload}, nil, []string{"kube-system"}, excludedNamespaces),
+	)
+}
+
 func TestFilterExcluded(t *testing.T) { //nolint: maintidx// fine to read and understand
 	t.Parallel()
 
@@ -201,6 +219,7 @@ func TestFilterExcluded(t *testing.T) { //nolint: maintidx// fine to read and un
 		name                      string
 		workloads                 []Workload
 		includeLabels             util.RegexList
+		includeNamespaces         []string
 		excludedNamespaces        util.RegexList
 		excludedWorkloads         util.RegexList
 		currentNamespaceToMetrics map[string]*metrics.NamespaceMetricsHolder
@@ -272,6 +291,20 @@ func TestFilterExcluded(t *testing.T) { //nolint: maintidx// fine to read and un
 			want: []Workload{ns2.deployment1},
 		},
 		{
+			name:               "included namespace takes precedence over excluded namespace",
+			workloads:          []Workload{ns1.deployment1, ns1.deployment2, ns2.deployment1},
+			includeLabels:      nil,
+			includeNamespaces:  []string{"Namespace1"},
+			excludedNamespaces: util.RegexList{regexp.MustCompile("Namespace1")}, // would exclude Namespace1
+			excludedWorkloads:  nil,
+			currentNamespaceToMetrics: map[string]*metrics.NamespaceMetricsHolder{
+				"Namespace1": {},
+				"Namespace2": {},
+				"Namespace3": {},
+			},
+			want: []Workload{ns1.deployment1, ns1.deployment2, ns2.deployment1},
+		},
+		{
 			name:               "excludeWorkloads",
 			workloads:          []Workload{ns1.deployment1, ns1.deployment2, ns2.deployment1},
 			includeLabels:      nil,
@@ -339,6 +372,7 @@ func TestFilterExcluded(t *testing.T) { //nolint: maintidx// fine to read and un
 			got := FilterExcluded(
 				test.workloads,
 				test.includeLabels,
+				test.includeNamespaces,
 				util.ExcludeNamespaceFilter{Namespaces: test.excludedNamespaces},
 				util.ExcludeWorkloadFilter{Workloads: test.excludedWorkloads},
 				test.currentNamespaceToMetrics,
@@ -425,6 +459,7 @@ func TestFilterExcludedBySelector(t *testing.T) {
 
 			got := FilterExcluded(
 				test.workloads,
+				nil,
 				nil,
 				test.namespaceFilter,
 				test.workloadFilter,
