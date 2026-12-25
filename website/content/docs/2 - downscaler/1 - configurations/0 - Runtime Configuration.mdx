@@ -229,6 +229,18 @@ Since, in that case, the downscaler will only run once, you might want to perfor
 - Default: false
 - Where to set: [CLI Scope](ref:docs-cli-scope#runtime-configuration)
 
+### Server Side Patching
+
+- Type: boolean
+- Description: Configures scaling operations to use server-side patching instead of client-side updates.
+  When enabled for the webhook, it immediately downscales admitted workloads and stores a pending
+  server-side apply patch in an annotation.
+  The downscaler applies that patch to claim field ownership,
+  then removes the annotation.
+  Enable the option on both components for this handoff.
+- Default: false
+- Where to set: [CLI Scope](ref:docs-cli-scope#runtime-configuration)
+
 ### Downscale Policy
 
 - Type: boolean

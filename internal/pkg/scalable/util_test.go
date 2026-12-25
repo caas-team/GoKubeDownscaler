@@ -1,6 +1,7 @@
 package scalable
 
 import (
+	"encoding/json"
 	"math"
 	"regexp"
 	"testing"
@@ -571,6 +572,63 @@ func TestIsSupportedOwnerKind(t *testing.T) {
 			t.Parallel()
 
 			assert.Equal(t, test.want, isSupportedOwnerKind(test.kind))
+		})
+	}
+}
+
+func TestClearManagedFieldsPatch(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name     string
+		original []metav1.ManagedFieldsEntry
+		want     []string
+	}{
+		{
+			name: "removes only the downscaler manager",
+			original: []metav1.ManagedFieldsEntry{
+				{Manager: "deployment-controller"},
+				{Manager: goKubeDownscalerFieldManager},
+				{Manager: "horizontal-pod-autoscaler"},
+			},
+			want: []string{"deployment-controller", "horizontal-pod-autoscaler"},
+		},
+		{
+			name: "retains all entries when the downscaler is absent",
+			original: []metav1.ManagedFieldsEntry{
+				{Manager: "deployment-controller"},
+			},
+			want: []string{"deployment-controller"},
+		},
+		{
+			name: "sends an explicit empty managed fields list when only the downscaler is present",
+			original: []metav1.ManagedFieldsEntry{
+				{Manager: goKubeDownscalerFieldManager},
+			},
+			want: []string{},
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			patchData, err := clearManagedFieldsPatch(test.original)
+			require.NoError(t, err)
+
+			var patch struct {
+				Metadata struct {
+					ManagedFields []metav1.ManagedFieldsEntry `json:"managedFields"`
+				} `json:"metadata"`
+			}
+			require.NoError(t, json.Unmarshal(patchData, &patch))
+
+			got := make([]string, 0, len(patch.Metadata.ManagedFields))
+			for _, managedField := range patch.Metadata.ManagedFields {
+				got = append(got, managedField.Manager)
+			}
+
+			assert.Equal(t, test.want, got)
 		})
 	}
 }

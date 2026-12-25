@@ -180,7 +180,8 @@ func (t relativeTimeSpan) defaultTimeSpan(scopes Scopes) (relativeTimeSpan, erro
 }
 
 // parseRelativeTimeSpan parses a relative timespan. will panic if timespan is not a relative timespan.
-// nolint: cyclop, gocyclo // this function is a bit complex but needed to parse the relative timespan string
+//
+//nolint:cyclop,gocyclo // this function is a bit complex but needed to parse the relative timespan string
 func parseRelativeTimeSpan(timespanString string) (*relativeTimeSpan, error) {
 	var err error
 

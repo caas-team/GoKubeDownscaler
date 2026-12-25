@@ -13,6 +13,7 @@ import (
 	kedav1alpha1 "github.com/kedacore/keda/v2/apis/keda/v1alpha1"
 	"github.com/wI2L/jsondiff"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/types"
 )
 
 const (
@@ -129,10 +130,10 @@ func (s *scaledObject) Copy() (Workload, error) {
 	}, nil
 }
 
-// Compare compares two scaledObject resources and returns the differences as a jsondiff.Patch.
+// GenerateJSONDiff compares two scaledObject resources and returns the differences as a jsondiff.Patch.
 //
 //nolint:varnamelen, dupl //required for interface-based workflow
-func (s *scaledObject) Compare(workloadCopy Workload) (jsondiff.Patch, error) {
+func (s *scaledObject) GenerateJSONDiff(workloadCopy Workload) (jsondiff.Patch, error) {
 	rswCopy, ok := workloadCopy.(*replicaScaledWorkload)
 	if !ok {
 		return nil, newExpectTypeGotTypeError((*replicaScaledWorkload)(nil), workloadCopy)
@@ -153,4 +154,53 @@ func (s *scaledObject) Compare(workloadCopy Workload) (jsondiff.Patch, error) {
 	}
 
 	return diff, nil
+}
+
+// GeneratePatchDiff generates a server-side apply patch containing basic metadata and modified fields.
+//
+//nolint:varnamelen // required for interface-based workflow
+func (s *scaledObject) GeneratePatchDiff(workloadCopy Workload) ([]byte, error) {
+	rswCopy, ok := workloadCopy.(*replicaScaledWorkload)
+	if !ok {
+		return nil, newExpectTypeGotTypeError((*replicaScaledWorkload)(nil), workloadCopy)
+	}
+
+	soCopy, ok := rswCopy.replicaScaledResource.(*scaledObject)
+	if !ok {
+		return nil, newExpectTypeGotTypeError((*scaledObject)(nil), rswCopy.replicaScaledResource)
+	}
+
+	if s.ScaledObject == nil || soCopy.ScaledObject == nil {
+		return nil, newNilUnderlyingObjectError(scaledObjectKind)
+	}
+
+	return generateServerSideApplyPatch(s.ScaledObject, soCopy.ScaledObject)
+}
+
+// Patch applies the patch to the ScaledObject, optionally managing field ownership.
+func (s *scaledObject) Patch(
+	clientsets *Clientsets,
+	patchType types.PatchType,
+	patchData []byte,
+	manageFields bool,
+	ctx context.Context,
+) error {
+	if s.ScaledObject == nil {
+		return newNilUnderlyingObjectError(s.Kind)
+	}
+
+	options := patchOptions(manageFields)
+
+	_, err := clientsets.Keda.KedaV1alpha1().ScaledObjects(s.Namespace).Patch(
+		ctx,
+		s.Name,
+		patchType,
+		patchData,
+		options,
+	)
+	if err != nil {
+		return fmt.Errorf("failed to patch scaledobject: %w", err)
+	}
+
+	return nil
 }
