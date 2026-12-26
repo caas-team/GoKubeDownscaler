@@ -79,29 +79,38 @@ func (a *applicationGitops) getSuspend() (currentValue, targetDownscaleState val
 // suspending. When resuming it removes the manager, or re-enables selfHeal if the selfHeal mode scaled it down.
 func (a *applicationGitops) setSuspend(suspend bool) {
 	if !suspend {
+		// this only happens when switching modes, the Application was left scaled down by the selfHeal mode
+		// so selfHeal is simply turned back on
 		if isScaledBySelfHeal(a.Application) {
 			a.application.setSuspend(false)
 
 			return
 		}
 
+		// remove the manager and sync option the downscaler added.
 		restoreGitopsSettings(a.Application)
 
 		return
 	}
 
+	// make Argo skip ignored fields on sync too, not only when diffing
 	if len(a.targets) > 0 {
 		addRespectIgnoreDifferences(a.Application)
 	}
 
+	// keep track of the entries added by the downscaler (stored in an annotation), so that resuming
+	// removes only those and never the ones the user wrote
 	added := splitAnnotationList(a.Annotations[annotationGitopsManagerAdded])
 
+	// make sure gokubedownscaler is a managed fields manager for every target group/kind
 	for _, target := range a.targets {
+		// Reuse a user-defined ignoreDifferences entry for the same group/kind if there is one.
 		index := slices.IndexFunc(a.Spec.IgnoreDifferences, func(entry argocd.ResourceIgnoreDifferences) bool {
 			return entry.Group == target.Group && entry.Kind == target.Kind
 		})
 
 		if index < 0 {
+			// there is no entry for this group/kind yet, so one is created that only carries our manager
 			a.Spec.IgnoreDifferences = append(a.Spec.IgnoreDifferences, argocd.ResourceIgnoreDifferences{
 				Group:                 target.Group,
 				Kind:                  target.Kind,
@@ -112,6 +121,7 @@ func (a *applicationGitops) setSuspend(suspend bool) {
 			continue
 		}
 
+		// the entry exists but doesn't have our manager yet, so it is appended and recorded as added by the downscaler
 		if !slices.Contains(a.Spec.IgnoreDifferences[index].ManagedFieldsManagers, goKubeDownscalerFieldManager) {
 			a.Spec.IgnoreDifferences[index].ManagedFieldsManagers = append(
 				a.Spec.IgnoreDifferences[index].ManagedFieldsManagers,

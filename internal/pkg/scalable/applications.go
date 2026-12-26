@@ -108,12 +108,15 @@ func (a *application) getSuspend() (currentValue, targetDownscaleState values.Re
 // setSuspend sets the value of the suspend field on the application.
 // Resuming also removes the applications:gitops manager if a previous mode left it behind.
 func (a *application) setSuspend(suspend bool) {
+	// suspending turns selfHeal off, resuming turns it on
 	selfHeal := !suspend
 
+	// this only happens when switching modes, entries left behind by applications:gitops are removed
 	if !suspend && isScaledByGitops(a.Application) {
 		restoreGitopsSettings(a.Application)
 	}
 
+	// create the nested syncPolicy.automated structs if missing, so selfHeal can be set
 	if a.Spec.SyncPolicy == nil {
 		a.Spec.SyncPolicy = &argocd.SyncPolicy{}
 	}

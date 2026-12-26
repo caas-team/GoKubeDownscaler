@@ -76,12 +76,16 @@ func (h *helmReleaseGitops) getSuspend() (currentValue, targetDownscaleState val
 
 // setSuspend adds the ignore rules for every target when suspending and removes them when resuming.
 func (h *helmReleaseGitops) setSuspend(suspend bool) {
+	// when suspending, spec.suspend is left alone and only ignore rules are added so Flux stops reverting the scaled workloads
 	if suspend {
 		addHelmReleaseIgnoreRules(h.HelmRelease, h.targets)
 
 		return
 	}
 
+	// when resuming, remove the ignore rules that were added when the HelmRelease was suspended.
+	// For example, if "deployments" was included back then but is not anymore, its rule is still on the
+	// HelmRelease. Using only the current targets would miss it, so every known target is used instead.
 	removeHelmReleaseIgnoreRules(h.HelmRelease, helmReleaseGitopsTargets(allGitopsTargets()))
 }
 

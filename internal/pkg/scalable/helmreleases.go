@@ -95,6 +95,8 @@ func (h *helmRelease) Update(clientsets *Clientsets, ctx context.Context) error 
 // setSuspend sets the suspend state on the resource.
 // Resuming also removes the driftDetection.ignore rules that a previous helmreleases:gitops mode left behind.
 func (h *helmRelease) setSuspend(suspend bool) {
+	// this only happens when switching modes, rules left behind by helmreleases:gitops are removed,
+	// looking at all known targets since the current configuration may no longer include them
 	if !suspend && h.Annotations[annotationDriftIgnoreAdded] != "" {
 		removeHelmReleaseIgnoreRules(h.HelmRelease, helmReleaseGitopsTargets(allGitopsTargets()))
 	}
