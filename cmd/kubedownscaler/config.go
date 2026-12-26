@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/caas-team/gokubedownscaler/internal/pkg/scalable"
 	"github.com/caas-team/gokubedownscaler/internal/pkg/util"
 	"github.com/caas-team/gokubedownscaler/internal/pkg/values"
 )
@@ -103,6 +104,13 @@ func initComponent() (config *runtimeConfiguration, scopeDefault, scopeCli, scop
 		slog.Error("found incompatible fields", "error", err)
 		os.Exit(1)
 	}
+
+	if err = scalable.ValidateResources(config.IncludeResources); err != nil {
+		slog.Error("found incompatible include-resources", "error", err)
+		os.Exit(1)
+	}
+
+	scalable.InitGitopsScalingTargets(config.IncludeResources)
 
 	slog.Debug(
 		"finished getting startup config",

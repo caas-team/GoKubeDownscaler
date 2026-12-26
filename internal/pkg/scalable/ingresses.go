@@ -16,6 +16,7 @@ import (
 )
 
 const (
+	ingressKind                 = "Ingress"
 	downscalerIngressClassConst = "kube-downscaler-ingress-class"
 )
 

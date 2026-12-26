@@ -14,6 +14,8 @@ import (
 	"k8s.io/apimachinery/pkg/types"
 )
 
+const cloneSetKind = "CloneSet"
+
 // getCloneSets is the getResourceFunc for cloneSets.
 func getCloneSets(namespace string, clientsets *Clientsets, ctx context.Context) ([]Workload, error) {
 	clonesets, err := clientsets.Kruise.AppsV1alpha1().CloneSets(namespace).List(ctx, metav1.ListOptions{})

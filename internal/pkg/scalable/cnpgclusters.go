@@ -22,6 +22,9 @@ import (
 // (preserving PVCs) once this annotation is "on", recreating them and re-electing a primary once
 // it's "off", with no bookkeeping needed from the caller.
 const (
+	cnpgGroup                 = "postgresql.cnpg.io"
+	cnpgVersion               = "v1"
+	cnpgClusterKind           = "Cluster"
 	cnpgHibernationAnnotation = "cnpg.io/hibernation"
 	cnpgHibernationValueOn    = "on"
 	cnpgHibernationValueOff   = "off"

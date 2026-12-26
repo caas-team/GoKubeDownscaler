@@ -15,6 +15,9 @@ import (
 	ctrlclient "sigs.k8s.io/controller-runtime/pkg/client"
 )
 
+// lowercase postgresqlKind is intentional: it matches the operator's kind in the API.
+const postgresqlKind = "postgresql"
+
 // getPostgresqls is the getResourceFunc for Zalando postgres-operator Postgresqls.
 func getPostgresqls(namespace string, clientsets *Clientsets, ctx context.Context) ([]Workload, error) {
 	var postgresqls acidv1.PostgresqlList

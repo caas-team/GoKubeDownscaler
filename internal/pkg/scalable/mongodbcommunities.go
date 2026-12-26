@@ -26,6 +26,12 @@ import (
 // setReplicas refuses to scale down (to 0) a MongoDBCommunity that lacks this
 // annotation: scaling down before the operator has ever reconciled a good config
 // risks the operator being unable to bring it back. Scaling up is always allowed.
+const (
+	mongoDBCommunityGroup   = "mongodbcommunity.mongodb.com"
+	mongoDBCommunityVersion = "v1"
+	mongoDBCommunityKind    = "MongoDBCommunity"
+)
+
 const mongoLastSuccessfulConfigurationAnnotation = "mongodb.com/v1.lastSuccessfulConfiguration"
 
 //nolint:gochecknoglobals // package-level GVK required for unstructured client

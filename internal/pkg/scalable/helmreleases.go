@@ -15,6 +15,8 @@ import (
 	ctrlclient "sigs.k8s.io/controller-runtime/pkg/client"
 )
 
+const helmReleaseKind = "HelmRelease"
+
 // gethelmReleases is the getResourceFunc for helmReleases.
 func getHelmReleases(namespace string, clientsets *Clientsets, ctx context.Context) ([]Workload, error) {
 	var releases helmv2.HelmReleaseList
@@ -40,7 +42,19 @@ func parseHelmReleaseFromBytes(rawObject []byte) (Workload, error) {
 		return nil, fmt.Errorf("failed to decode helmrelease: %w", err)
 	}
 
-	return &suspendScaledWorkload{&helmRelease{&hr}}, nil
+	return newHelmReleaseWorkload(&hr, helmReleasesGitopsEnabled(), gitopsScalingTargets()), nil
+}
+
+// newHelmReleaseWorkload wraps the HelmRelease for scaling, adding the gitops wrapper when gitops mode is enabled.
+func newHelmReleaseWorkload(helmr *helmv2.HelmRelease, gitops bool, targets []ScalingTarget) Workload {
+	if gitops {
+		return &suspendScaledWorkload{&helmReleaseGitops{
+			helmRelease: &helmRelease{helmr},
+			targets:     helmReleaseGitopsTargets(targets),
+		}}
+	}
+
+	return &suspendScaledWorkload{&helmRelease{helmr}}
 }
 
 // helmRelease is a wrapper for helmv2.HelmRelease to implement the suspendScaledResource interface.
@@ -79,7 +93,12 @@ func (h *helmRelease) Update(clientsets *Clientsets, ctx context.Context) error 
 }
 
 // setSuspend sets the suspend state on the resource.
+// Resuming also removes the driftDetection.ignore rules that a previous helmreleases:gitops mode left behind.
 func (h *helmRelease) setSuspend(suspend bool) {
+	if !suspend && h.Annotations[annotationDriftIgnoreAdded] != "" {
+		removeHelmReleaseIgnoreRules(h.HelmRelease, helmReleaseGitopsTargets(allGitopsTargets()))
+	}
+
 	h.Spec.Suspend = suspend
 }
 
@@ -87,7 +106,8 @@ func (h *helmRelease) setSuspend(suspend bool) {
 //
 //nolint:nonamedreturns // necessary to clarify the return values for this function
 func (h *helmRelease) getSuspend() (currentValue, targetDownscaleState values.Replicas) {
-	current := h.Spec.Suspend
+	// A release scaled by helmreleases:gitops is not suspended, but it still counts as scaled so that resuming cleans it up.
+	current := h.Spec.Suspend || h.Annotations[annotationDriftIgnoreAdded] != ""
 
 	currentValue = values.BooleanReplicas(current)
 	targetDownscaleState = values.BooleanReplicas(true)

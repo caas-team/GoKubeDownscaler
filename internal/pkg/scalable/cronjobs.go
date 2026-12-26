@@ -18,6 +18,8 @@ import (
 	"k8s.io/apimachinery/pkg/types"
 )
 
+const cronJobKind = "CronJob"
+
 // getCronJobs is the getResourceFunc for CronJobs.
 func getCronJobs(namespace string, clientsets *Clientsets, ctx context.Context) ([]Workload, error) {
 	cronjobs, err := clientsets.Kubernetes.BatchV1().CronJobs(namespace).List(ctx, metav1.ListOptions{})

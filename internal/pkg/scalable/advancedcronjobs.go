@@ -18,6 +18,8 @@ import (
 	"k8s.io/apimachinery/pkg/types"
 )
 
+const advancedCronJobKind = "AdvancedCronJob"
+
 // getAdvancedCronJobs is the getResourceFunc for AdvancedCronJobs.
 func getAdvancedCronJobs(namespace string, clientsets *Clientsets, ctx context.Context) ([]Workload, error) {
 	advancedCronJobs, err := clientsets.Kruise.AppsV1beta1().AdvancedCronJobs(namespace).List(ctx, metav1.ListOptions{})

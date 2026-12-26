@@ -28,6 +28,8 @@ type kafkaBridge struct {
 	*unstructured.Unstructured
 }
 
+const kafkaBridgeKind = "KafkaBridge"
+
 // getKafkaBridges is the getResourceFunc for KafkaBridge.
 func getKafkaBridges(namespace string, clientsets *Clientsets, ctx context.Context) ([]Workload, error) {
 	list := &unstructured.UnstructuredList{}

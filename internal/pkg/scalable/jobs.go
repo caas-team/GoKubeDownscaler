@@ -15,6 +15,8 @@ import (
 	"k8s.io/apimachinery/pkg/types"
 )
 
+const jobKind = "Job"
+
 // getDeployments is the getResourceFunc for Jobs.
 func getJobs(namespace string, clientsets *Clientsets, ctx context.Context) ([]Workload, error) {
 	jobs, err := clientsets.Kubernetes.BatchV1().Jobs(namespace).List(ctx, metav1.ListOptions{})

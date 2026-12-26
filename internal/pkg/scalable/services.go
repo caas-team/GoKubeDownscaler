@@ -17,6 +17,7 @@ import (
 )
 
 const (
+	serviceKind               = "Service"
 	AWSLoadBalancerAnnotation = "service.beta.kubernetes.io/aws-load-balancer-type"
 )
 

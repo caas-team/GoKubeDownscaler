@@ -17,6 +17,7 @@ import (
 )
 
 const (
+	gatewayKind                 = "Gateway"
 	downscalerGatewayClassConst = "kube-downscaler-gateway-class"
 )
 

@@ -14,6 +14,11 @@ import (
 	"k8s.io/apimachinery/pkg/types"
 )
 
+const (
+	deploymentGroupVersion = "apps/v1"
+	deploymentKind         = "Deployment"
+)
+
 // getDeployments is the getResourceFunc for Deployments.
 func getDeployments(namespace string, clientsets *Clientsets, ctx context.Context) ([]Workload, error) {
 	deployments, err := clientsets.Kubernetes.AppsV1().Deployments(namespace).List(ctx, metav1.ListOptions{})

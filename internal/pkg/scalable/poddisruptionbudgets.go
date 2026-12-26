@@ -17,6 +17,7 @@ import (
 )
 
 const (
+	podDisruptionBudgetKind = "PodDisruptionBudget"
 	maxUnavailableAttribute = "maxUnavailable"
 	minAvailableAttribute   = "minAvailable"
 )

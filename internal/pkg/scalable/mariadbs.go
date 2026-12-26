@@ -20,6 +20,9 @@ import (
 )
 
 const (
+	mariaDBGroup   = "k8s.mariadb.com"
+	mariaDBVersion = "v1alpha1"
+	mariaDBKind    = "MariaDB"
 	// mariaDBDefaultReplicas mirrors the CRD default for spec.replicas.
 	mariaDBDefaultReplicas = 1
 	// mariaDBHAMinReplicas is the lowest spec.replicas the operator's webhook accepts with HA enabled.

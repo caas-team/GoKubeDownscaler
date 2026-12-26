@@ -295,7 +295,7 @@ Create defined permissions for roles
     - update
     - patch
 {{- end }}
-{{- if eq $resource "applications" }}
+{{- if or (eq $resource "applications") (eq $resource "applications:gitops") }}
 - apiGroups:
     - argoproj.io
   resources:
@@ -342,7 +342,7 @@ Create defined permissions for roles
     - update
     - patch
 {{- end }}
-{{- if eq $resource "helmreleases" }}
+{{- if or (eq $resource "helmreleases") (eq $resource "helmreleases:gitops") }}
 - apiGroups:
     - helm.toolkit.fluxcd.io
   resources:
@@ -675,7 +675,7 @@ Create webhook resources
   resources:
     - rollouts
 {{ end -}}
-{{ if eq $resource "applications" -}}
+{{ if or (eq $resource "applications") (eq $resource "applications:gitops") -}}
 - apiGroups:
     - argoproj.io
   apiVersions:
@@ -722,7 +722,7 @@ Create webhook resources
     - jobs
 {{- end }}
 {{ end -}}
-{{ if eq $resource "helmreleases" -}}
+{{ if or (eq $resource "helmreleases") (eq $resource "helmreleases:gitops") -}}
 - apiGroups:
     - helm.toolkit.fluxcd.io
   apiVersions:
@@ -1049,7 +1049,7 @@ resources include in annotationsCompliance
   resources:
     - rollouts
 {{ end -}}
-{{ if eq $resource "applications" -}}
+{{ if or (eq $resource "applications") (eq $resource "applications:gitops") -}}
 - apiGroups:
     - argoproj.io
   apiVersions:
@@ -1104,7 +1104,7 @@ resources include in annotationsCompliance
     - jobs
 {{- end }}
 {{ end -}}
-{{ if eq $resource "helmreleases" -}}
+{{ if or (eq $resource "helmreleases") (eq $resource "helmreleases:gitops") -}}
 - apiGroups:
     - helm.toolkit.fluxcd.io
   apiVersions:

@@ -15,6 +15,8 @@ import (
 	ctrlclient "sigs.k8s.io/controller-runtime/pkg/client"
 )
 
+const kustomizationKind = "Kustomization"
+
 // getKustomization is the getResourceFunc for Kustomizations.
 func getKustomization(namespace string, clientsets *Clientsets, ctx context.Context) ([]Workload, error) {
 	var kustomizations kustomize.KustomizationList

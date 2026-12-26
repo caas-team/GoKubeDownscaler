@@ -28,6 +28,8 @@ type kafkaMirrorMaker2 struct {
 	*unstructured.Unstructured
 }
 
+const kafkaMirrorMaker2Kind = "KafkaMirrorMaker2"
+
 // getKafkaMirrorMaker2s is the getResourceFunc for KafkaMirrorMaker2.
 func getKafkaMirrorMaker2s(namespace string, clientsets *Clientsets, ctx context.Context) ([]Workload, error) {
 	list := &unstructured.UnstructuredList{}

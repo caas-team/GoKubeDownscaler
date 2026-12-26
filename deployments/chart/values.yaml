@@ -23,10 +23,12 @@ includedResources:
 #  - daemonsets
 #  - rollouts
 #  - applications
+#  - applications:gitops # alternative to applications, they cannot be combined
 #  - horizontalpodautoscalers
 #  - jobs
 #  - cronjobs
 #  - helmreleases
+#  - helmreleases:gitops # alternative to helmreleases, they cannot be combined
 #  - scaledobjects
 #  - services
 #  - stacks

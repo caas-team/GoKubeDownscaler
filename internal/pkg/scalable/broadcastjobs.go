@@ -15,6 +15,8 @@ import (
 	"k8s.io/apimachinery/pkg/types"
 )
 
+const broadcastJobKind = "BroadcastJob"
+
 // getBroadcastJobs is the getResourceFunc for BroadcastJobs.
 func getBroadcastJobs(namespace string, clientsets *Clientsets, ctx context.Context) ([]Workload, error) {
 	broadcastJobs, err := clientsets.Kruise.AppsV1beta1().BroadcastJobs(namespace).List(ctx, metav1.ListOptions{})

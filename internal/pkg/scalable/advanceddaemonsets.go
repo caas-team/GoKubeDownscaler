@@ -13,6 +13,8 @@ import (
 	"k8s.io/apimachinery/pkg/types"
 )
 
+const advancedDaemonSetKind = "AdvancedDaemonSet"
+
 // getAdvancedDaemonSets is the getResourceFunc for advanced daemonsets.
 func getAdvancedDaemonSets(namespace string, clientsets *Clientsets, ctx context.Context) ([]Workload, error) {
 	daemonsets, err := clientsets.Kruise.AppsV1beta1().DaemonSets(namespace).List(ctx, metav1.ListOptions{})

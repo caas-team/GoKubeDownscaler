@@ -28,6 +28,12 @@ type kafkaConnect struct {
 	*unstructured.Unstructured
 }
 
+const (
+	kafkaStrimziGroup   = "kafka.strimzi.io"
+	kafkaStrimziVersion = "v1"
+	kafkaConnectKind    = "KafkaConnect"
+)
+
 // getKafkaConnects is the getResourceFunc for KafkaConnect.
 func getKafkaConnects(namespace string, clientsets *Clientsets, ctx context.Context) ([]Workload, error) {
 	list := &unstructured.UnstructuredList{}

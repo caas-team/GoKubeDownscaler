@@ -17,6 +17,7 @@ import (
 )
 
 const (
+	scaledObjectKind             = "ScaledObject"
 	annotationKedaPausedReplicas = "autoscaling.keda.sh/paused-replicas"
 )
 
