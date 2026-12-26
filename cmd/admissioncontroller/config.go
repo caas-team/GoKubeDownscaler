@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"os"
 
+	"github.com/caas-team/gokubedownscaler/internal/pkg/scalable"
 	"github.com/caas-team/gokubedownscaler/internal/pkg/util"
 	"github.com/caas-team/gokubedownscaler/internal/pkg/values"
 	"go.uber.org/zap/zapcore"
@@ -103,6 +104,13 @@ func initComponent() (runtimeConfig *runtimeConfiguration, scopeDefault, scopeCl
 		slog.Error("found incompatible fields", "error", err)
 		os.Exit(1)
 	}
+
+	if err = scalable.ValidateResources(runtimeConfig.IncludeResources); err != nil {
+		slog.Error("found incompatible include-resources", "error", err)
+		os.Exit(1)
+	}
+
+	scalable.InitGitopsScalingTargets(runtimeConfig.IncludeResources)
 
 	slog.Debug(
 		"finished getting startup runtimeConfig",

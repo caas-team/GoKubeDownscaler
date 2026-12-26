@@ -1,0 +1,92 @@
+---
+title: FluxCD Integration
+id: fluxcd-integration
+globalReference: guides-gitops-integrations-fluxcd
+description: >
+  Learn how to integrate GoKubeDownscaler with FluxCD to keep GitOps managed HelmReleases on schedule
+  without reconciliation drift or fights.
+keywords: [gitops, fluxcd, flux]
+---
+
+# FluxCD Integration
+
+:::warning[Beta]
+In the version you are viewing, FluxCD integration is still in beta.
+This means that the features and configurations described in this section may change in future releases according to user feedbacks.
+:::
+
+GoKubeDownscaler can keep FluxCD from reverting what the downscaler changes on `HelmRelease`s.
+Choose one strategy per cluster.
+
+## Scaling Strategies
+
+| Strategy                 | How it works                                                                                                                     | Configuration                                    |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
+| Suspend                  | The downscaler sets `spec.suspend: true` on the `HelmRelease`, pausing reconciliation.                                           | `includeResources: helmreleases`                 |
+| Automatic driftDetection | The downscaler adds `spec.driftDetection.ignore` rules to the `HelmRelease` for the resources it scales.                         | `includeResources: helmreleases:gitops`          |
+| Manual driftDetection    | You define `spec.driftDetection.ignore` on your `HelmRelease`s yourself, so that the changes made by the downscaler are ignored. | Nothing in `helmreleases`, you manage the config |
+
+:::warning
+`helmreleases` and `helmreleases:gitops` cannot be used together, the downscaler refuses to start if both are in `includeResources`.
+:::
+
+### Suspend
+
+Include `helmreleases` in `includeResources`.
+While a `HelmRelease` is scaled down, `spec.suspend` is `true` and Flux pauses its reconciliation.
+
+:::warning
+The `gokubedownscaler` field manager cannot be used with `HelmRelease`s, so the automatic strategy relies on
+`driftDetection.ignore` rules with JSON pointer paths instead.
+Flux only applies `driftDetection.ignore` when `spec.driftDetection.mode` is `enabled` or `warn`.
+The downscaler does not set the mode, so you must set it on your `HelmRelease`s, otherwise the ignore rules have no effect.
+:::
+
+### Automatic driftDetection
+
+Include `helmreleases:gitops` in `includeResources`, together with the resources you want to scale (for example `deployments`).
+When a `HelmRelease` is scaled down, the downscaler adds one `driftDetection.ignore` entry per included resource kind.
+Each entry targets the kind by `group` and `kind`, and lists the JSON pointers of the fields the downscaler changes
+(for example `/spec/replicas` for a `Deployment`).
+The child resources are scaled by their own entries in `includeResources`.
+
+Configure the mode on the `HelmRelease` so that the ignore rules are applied:
+
+```yaml
+spec:
+  driftDetection:
+    mode: enabled
+```
+
+The rules the downscaler adds are tracked with the `downscaler/drift-ignore-added` annotation on the `HelmRelease`,
+which lists the targets whose rule the downscaler added.
+On scale up the downscaler removes only those rules, a rule you defined yourself is never removed,
+even if it matches a target the downscaler scales.
+
+A `HelmRelease` is considered scaled by this strategy only if it has one of the downscaler's ignore rules
+and the `downscaler/original-replicas` annotation.
+Switching between `helmreleases` and `helmreleases:gitops` is safe:
+`HelmRelease`s left scaled down by the other strategy are scaled up as usual, and on resume the `driftDetection.ignore` rules
+the downscaler added are removed, even if the included resources changed in the meantime.
+
+If `helmreleases:gitops` is the only included resource, there is nothing to ignore and the downscaler does not modify any `HelmRelease`.
+
+The webhook follows the same configuration, include `helmreleases:gitops` in its `includedResources` as well.
+
+### Manual driftDetection
+
+Do not include `helmreleases` nor `helmreleases:gitops`.
+Configure `driftDetection` on your `HelmRelease`s so that they are compatible with the downscaler, for example by ignoring the
+JSON pointers of the fields you scale:
+
+```yaml
+spec:
+  driftDetection:
+    mode: enabled
+    ignore:
+      - paths:
+          - /spec/replicas
+        target:
+          group: apps
+          kind: Deployment
+```

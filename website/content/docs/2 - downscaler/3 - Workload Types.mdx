@@ -129,6 +129,18 @@ the comments above `.spec.workloadRef` and `.spec.template`)
 Scales by suspending auto-sync self-heal on the Argo CD Application (`spec.syncPolicy.automated.selfHeal` is set to `false`)
 and restores the original value when the workload is upscaled.
 
+### Applications (Gitops)
+
+- id: applications:gitops
+- resource: application.v1alpha1.argoproj.io
+
+Scales by adding the `gokubedownscaler` field manager to `spec.ignoreDifferences` for the resources included in `includeResources`,
+so that Argo CD does not revert the changes made by the downscaler.
+The `RespectIgnoreDifferences=true` sync option is added
+while the Application is scaled down.
+Cannot be used together with `applications`.
+See the [ArgoCD integration guide](ref:guides-gitops-integrations-argocd) for details.
+
 ### Stacks
 
 - id: stacks
@@ -346,3 +358,14 @@ Scales by setting the node selector to match none of the nodes, which stops pods
 - resource: helmrelease.v2.helm.toolkit.fluxcd.io
 
 Scales by setting the suspend property to true, which pauses reconciliation of the HelmRelease until it is upscaled again.
+
+### HelmReleases (Gitops)
+
+- id: helmreleases:gitops
+- resource: helmrelease.v2.helm.toolkit.fluxcd.io
+
+Scales by adding `spec.driftDetection.ignore` rules for the resources included in `includeResources`, so that Flux does not revert the
+changes made by the downscaler.
+The `HelmRelease` must have `spec.driftDetection.mode` set to `enabled` or `warn`.
+Cannot be used together with `helmreleases`.
+See the [FluxCD integration guide](ref:guides-gitops-integrations-fluxcd) for details.

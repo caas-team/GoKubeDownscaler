@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"io"
 	"log/slog"
 	"regexp"
 	"sync/atomic"
@@ -36,15 +37,21 @@ func (m *MockClient) GetNamespaceAnnotations(namespace string, ctx context.Conte
 func (m *MockClient) DownscaleWorkload(
 	replicas values.Replicas,
 	workload scalable.Workload,
+	patch bool,
 	ctx context.Context,
 	logger *slog.Logger,
 ) (*metrics.SavedResources, error) {
-	args := m.Called(replicas, workload, ctx, logger)
+	args := m.Called(replicas, workload, patch, ctx, logger)
 	return args.Get(0).(*metrics.SavedResources), args.Error(1)
 }
 
-func (m *MockClient) UpscaleWorkload(workload scalable.Workload, ctx context.Context, logger *slog.Logger) error {
-	args := m.Called(workload, ctx, logger)
+func (m *MockClient) UpscaleWorkload(workload scalable.Workload, patch bool, ctx context.Context, logger *slog.Logger) error {
+	args := m.Called(workload, patch, ctx, logger)
+	return args.Error(0)
+}
+
+func (m *MockClient) ApplyPendingServerSidePatch(workload scalable.Workload, logger *slog.Logger, ctx context.Context) error {
+	args := m.Called(workload, logger, ctx)
 	return args.Error(0)
 }
 
@@ -104,6 +111,46 @@ func newTestPolicy(t *testing.T, name string, created time.Time, policyValues *v
 	return policy.New(object, scope, nil)
 }
 
+// TestDownscaleWorkloadAppliesPendingPatch checks the controller handoff and error propagation.
+func TestDownscaleWorkloadAppliesPendingPatch(t *testing.T) {
+	t.Parallel()
+
+	applyError := io.ErrUnexpectedEOF
+	for _, testCase := range []struct {
+		name string
+		err  error
+	}{
+		{name: "applies pending patch"},
+		{name: "propagates apply failure", err: applyError},
+	} {
+		t.Run(testCase.name, func(t *testing.T) {
+			t.Parallel()
+
+			ctx := t.Context()
+			logger := slog.Default()
+			workload := &MockWorkload{}
+			mockClient := &MockClient{}
+			scope := values.NewScope()
+			scope.DownscaleReplicas = values.AbsoluteReplicas(0)
+
+			mockClient.On("DownscaleWorkload", values.AbsoluteReplicas(0), workload, true, ctx, logger).
+				Return(metrics.NewSavedResources(0, 0), client.ErrServerSidePatchPending).Once()
+			mockClient.On("ApplyPendingServerSidePatch", workload, logger, ctx).Return(testCase.err).Once()
+
+			err := downscaleWorkload(values.Scopes{scope}, workload, &metrics.NamespaceMetricsHolder{},
+				&runtimeConfiguration{CommonRuntimeConfiguration: util.CommonRuntimeConfiguration{ServerSidePatching: true}},
+				mockClient, ctx, logger)
+			if testCase.err != nil {
+				require.ErrorIs(t, err, testCase.err)
+			} else {
+				require.NoError(t, err)
+			}
+
+			mockClient.AssertExpectations(t)
+		})
+	}
+}
+
 func TestScanWorkload_DownscalePolicy(t *testing.T) {
 	t.Parallel()
 
@@ -137,6 +184,7 @@ func TestScanWorkload_DownscalePolicy(t *testing.T) {
 		"DownscaleWorkload",
 		values.AbsoluteReplicas(1),
 		mockWorkload,
+		false,
 		ctx,
 		mock.AnythingOfType("*slog.Logger"),
 	).Return(metrics.NewSavedResources(0, 0), nil)
@@ -210,6 +258,7 @@ func TestScanWorkload(t *testing.T) {
 		"DownscaleWorkload",
 		values.AbsoluteReplicas(0),
 		mockWorkload,
+		false,
 		ctx,
 		mock.AnythingOfType("*slog.Logger")).Return(metrics.NewSavedResources(0, 0),
 		nil,
@@ -244,7 +293,7 @@ func TestScaleWorkloads_WaitsForAllWorkloads(t *testing.T) {
 	mockWorkload.On("GetName").Return("test-workload")
 
 	mockClient := new(MockClient)
-	mockClient.On("UpscaleWorkload", mockWorkload, mock.Anything, mock.Anything).
+	mockClient.On("UpscaleWorkload", mockWorkload, mock.Anything, mock.Anything, mock.Anything).
 		Run(func(mock.Arguments) {
 			time.Sleep(50 * time.Millisecond)
 			scaled.Add(1)
@@ -348,6 +397,7 @@ func TestScanWorkload_DisableWorkloadScope(t *testing.T) {
 					"DownscaleWorkload",
 					values.AbsoluteReplicas(0),
 					mockWorkload,
+					false,
 					ctx,
 					mock.AnythingOfType("*slog.Logger"),
 				).Return(metrics.NewSavedResources(0, 0), nil)

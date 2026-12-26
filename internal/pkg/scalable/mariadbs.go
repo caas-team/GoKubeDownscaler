@@ -15,10 +15,14 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime/schema"
+	"k8s.io/apimachinery/pkg/types"
 	ctrlclient "sigs.k8s.io/controller-runtime/pkg/client"
 )
 
 const (
+	mariaDBGroup   = "k8s.mariadb.com"
+	mariaDBVersion = "v1alpha1"
+	mariaDBKind    = "MariaDB"
 	// mariaDBDefaultReplicas mirrors the CRD default for spec.replicas.
 	mariaDBDefaultReplicas = 1
 	// mariaDBHAMinReplicas is the lowest spec.replicas the operator's webhook accepts with HA enabled.
@@ -279,10 +283,10 @@ func (m *mariaDB) Copy() (Workload, error) {
 	}, nil
 }
 
-// Compare compares the workload with another workload and returns the differences as a jsondiff.Patch.
+// GenerateJSONDiff compares the workload with another workload and returns the differences as a jsondiff.Patch.
 //
 //nolint:varnamelen // short names are ok for the workflow of this function
-func (m *mariaDB) Compare(workloadCopy Workload) (jsondiff.Patch, error) {
+func (m *mariaDB) GenerateJSONDiff(workloadCopy Workload) (jsondiff.Patch, error) {
 	rswCopy, ok := workloadCopy.(*replicaScaledWorkload)
 	if !ok {
 		return nil, newExpectTypeGotTypeError((*replicaScaledWorkload)(nil), workloadCopy)
@@ -303,6 +307,27 @@ func (m *mariaDB) Compare(workloadCopy Workload) (jsondiff.Patch, error) {
 	}
 
 	return diff, nil
+}
+
+// GeneratePatchDiff generates a server-side apply patch containing basic metadata and modified fields.
+//
+//nolint:varnamelen // short names are ok for the workflow of this function
+func (m *mariaDB) GeneratePatchDiff(workloadCopy Workload) ([]byte, error) {
+	rswCopy, ok := workloadCopy.(*replicaScaledWorkload)
+	if !ok {
+		return nil, newExpectTypeGotTypeError((*replicaScaledWorkload)(nil), workloadCopy)
+	}
+
+	mCopy, ok := rswCopy.replicaScaledResource.(*mariaDB)
+	if !ok {
+		return nil, newExpectTypeGotTypeError((*mariaDB)(nil), rswCopy.replicaScaledResource)
+	}
+
+	if m.Unstructured == nil || mCopy.Unstructured == nil {
+		return nil, newNilUnderlyingObjectError(m.GetKind())
+	}
+
+	return generateServerSideApplyPatch(m.Unstructured, mCopy.Unstructured)
 }
 
 // Reget regets the workload to ensure the latest state.
@@ -328,4 +353,15 @@ func (m *mariaDB) Update(clientsets *Clientsets, ctx context.Context) error {
 	}
 
 	return nil
+}
+
+// Patch applies the patch to the MariaDB, optionally managing field ownership.
+func (m *mariaDB) Patch(
+	clientsets *Clientsets,
+	patchType types.PatchType,
+	patchData []byte,
+	manageFields bool,
+	ctx context.Context,
+) error {
+	return patchControllerRuntimeObject(clientsets.Client, m.Unstructured, patchType, patchData, manageFields, ctx)
 }

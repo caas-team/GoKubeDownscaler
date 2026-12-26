@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/caas-team/gokubedownscaler/internal/pkg/scalable"
 	"github.com/caas-team/gokubedownscaler/internal/pkg/util"
 	"github.com/caas-team/gokubedownscaler/internal/pkg/values"
 )
@@ -104,6 +105,13 @@ func initComponent() (config *runtimeConfiguration, scopeDefault, scopeCli, scop
 		os.Exit(1)
 	}
 
+	if err = scalable.ValidateResources(config.IncludeResources); err != nil {
+		slog.Error("found incompatible include-resources", "error", err)
+		os.Exit(1)
+	}
+
+	scalable.InitGitopsScalingTargets(config.IncludeResources)
+
 	slog.Debug(
 		"finished getting startup config",
 		"envScope", scopeEnv,
@@ -146,6 +154,7 @@ func (c *runtimeConfiguration) String() string {
 	fmt.Fprintf(&builder, "leaderElection:%t ", c.LeaderElection)
 	fmt.Fprintf(&builder, "interval:%s ", c.Interval)
 	fmt.Fprintf(&builder, "maxRetriesOnConflict:%d", c.MaxRetriesOnConflict)
+	fmt.Fprintf(&builder, "serverSidePatching:%t", c.ServerSidePatching)
 
 	builder.WriteString("]")
 

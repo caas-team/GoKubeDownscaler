@@ -2,8 +2,10 @@ package scalable
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 
 	argocd "github.com/argoproj/argo-cd/v3/pkg/client/clientset/versioned"
 	argo "github.com/argoproj/argo-rollouts/pkg/client/clientset/versioned"
@@ -24,9 +26,48 @@ import (
 // getResourceFunc is a function that gets a specific resource as a Workload.
 type getResourceFunc func(namespace string, clientsets *Clientsets, ctx context.Context) ([]Workload, error)
 
+var (
+	errApplicationsGitopsConflict = errors.New(
+		"\"applications\" and \"applications:gitops\" cannot be used together, as they scale Applications in different ways",
+	)
+	errHelmReleasesGitopsConflict = errors.New(
+		"\"helmreleases\" and \"helmreleases:gitops\" cannot be used together, as they scale HelmReleases in different ways",
+	)
+)
+
+// ValidateResources returns an error if resources that must not be used together are present in the list of resources.
+func ValidateResources(resources []string) error {
+	if slices.Contains(resources, "applications") && slices.Contains(resources, "applications:gitops") {
+		return errApplicationsGitopsConflict
+	}
+
+	if slices.Contains(resources, "helmreleases") && slices.Contains(resources, "helmreleases:gitops") {
+		return errHelmReleasesGitopsConflict
+	}
+
+	return nil
+}
+
 // GetWorkloads gets all workloads of the given resource in the cluster.
 func GetWorkloads(resource, namespace string, clientsets *Clientsets, ctx context.Context) ([]Workload, error) {
-	resourceFuncMap := map[string]getResourceFunc{
+	resourceFunc, exists := resourceFuncMap()[resource]
+	if !exists {
+		return nil, newInvalidResourceError(resource)
+	}
+
+	workloads, err := resourceFunc(namespace, clientsets, ctx)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get workloads of type %q: %w", resource, err)
+	}
+
+	return workloads, nil
+}
+
+// resourceFuncMap maps every includable resource name to the function listing its workloads.
+//
+// nolint: goconst // this is a static mapping of resources to their scaling targets
+func resourceFuncMap() map[string]getResourceFunc {
+	return map[string]getResourceFunc{
 		"deployments":              getDeployments,
 		"statefulsets":             getStatefulSets,
 		"cronjobs":                 getCronJobs,
@@ -60,26 +101,18 @@ func GetWorkloads(resource, namespace string, clientsets *Clientsets, ctx contex
 		"imagepulljobs":            getImagePullJobs,
 		"clonesets":                getCloneSets,
 		"helmreleases":             getHelmReleases,
+		"helmreleases:gitops":      getHelmReleasesGitops,
 		"applications":             getApplications,
+		"applications:gitops":      getApplicationsGitops,
 	}
-
-	resourceFunc, exists := resourceFuncMap[resource]
-	if !exists {
-		return nil, newInvalidResourceError(resource)
-	}
-
-	workloads, err := resourceFunc(namespace, clientsets, ctx)
-	if err != nil {
-		return nil, fmt.Errorf("failed to get workloads of type %q: %w", resource, err)
-	}
-
-	return workloads, nil
 }
 
 // parseWorkloadFunc is a function that parses a specific admission review as a Workload.
 type parseWorkloadFunc func(rawObject []byte) (Workload, error)
 
 // ParseWorkloadFromRawObject parse the admission review and returns the workloads.
+//
+// nolint: goconst // this is a static mapping of resources to their scaling targets
 //
 //nolint:ireturn // this function should return an interface type
 func ParseWorkloadFromRawObject(resource string, rawObject []byte) (Workload, error) {
@@ -114,9 +147,9 @@ func ParseWorkloadFromRawObject(resource string, rawObject []byte) (Workload, er
 		"broadcastjob":            parseBroadcastJobFromBytes,
 		"imagepulljob":            parseImagePullJobFromBytes,
 		"advancedstatefulsets":    parseKruiseStatefulSetFromBytes,
-		"clonesets":               parseCloneSetFromBytes,
+		"cloneset":                parseCloneSetFromBytes,
 		"application":             parseApplicationFromBytes,
-		"helmreleases":            parseHelmReleaseFromBytes,
+		"helmrelease":             parseHelmReleaseFromBytes,
 	}
 
 	parseFunc, exists := parseWorkloadFuncMap[resource]
@@ -156,6 +189,8 @@ func MustScaleChildren(workload Workload) bool {
 }
 
 // scalableResource provides all functions needed to scale any type of resource.
+//
+//nolint:interfacebloat // this interface is used to define functions needed by scalable resources.
 type scalableResource interface {
 	// GetAnnotations gets the annotations of the resource
 	GetAnnotations() map[string]string
@@ -165,10 +200,14 @@ type scalableResource interface {
 	GetName() string
 	// GetUID gets the uid of the workload
 	GetUID() types.UID
+	// GetResourceVersion gets the resource version of the workload.
+	GetResourceVersion() string
 	// GetLabels gets the labels of the workload
 	GetLabels() map[string]string
 	// GetCreationTimestamp gets the creation timestamp of the workload
 	GetCreationTimestamp() metav1.Time
+	// GetManagedFields gets the managed fields (field ownership) of the workload
+	GetManagedFields() []metav1.ManagedFieldsEntry
 	// SetAnnotations sets the annotations on the resource. Changes won't be made on Kubernetes until update() is called
 	SetAnnotations(annotations map[string]string)
 	// GroupVersionKind gets the group version kind of the workload
@@ -184,6 +223,8 @@ type Workload interface {
 	scalableResource
 	// Update updates the resource with all changes made to it. It should only be called once on a resource
 	Update(clientsets *Clientsets, ctx context.Context) error
+	// Patch applies a patch to the resource. It should only be called once on a resource.
+	Patch(clientsets *Clientsets, patchType types.PatchType, patchData []byte, manageFields bool, ctx context.Context) error
 	// ScaleUp scales up the workload.
 	ScaleUp(logger *slog.Logger) (scalingSummary, error)
 	// ScaleDown scales down the workload
@@ -194,8 +235,10 @@ type Workload interface {
 	LogDownscaleSuccessful(summary *scalingSummary, dryRun bool, logger *slog.Logger)
 	// Copy creates a deep copy of the workload
 	Copy() (Workload, error)
-	// Compare compares the workload with another workload and returns the differences as a jsondiff.Patch
-	Compare(workloadCopy Workload) (jsondiff.Patch, error)
+	// GenerateJSONDiff compares the workload with another workload and returns the differences as a jsondiff.Patch
+	GenerateJSONDiff(workloadCopy Workload) (jsondiff.Patch, error)
+	// GeneratePatchDiff compares the workload with another workload and returns the JSON patch bytes.
+	GeneratePatchDiff(workloadCopy Workload) ([]byte, error)
 }
 
 type Clientsets struct {
