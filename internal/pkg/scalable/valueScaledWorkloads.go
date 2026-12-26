@@ -47,6 +47,27 @@ func (v *valueScaledWorkload) LogDownscaleSuccessful(summary *scalingSummary, dr
 	v.logDownscaleSuccessful(summary, dryRun, logger)
 }
 
+// GetChildren delegates child discovery to the wrapped resource when it supports ParentWorkload.
+func (v *valueScaledWorkload) GetChildren(ctx context.Context, clientsets *Clientsets) ([]Workload, error) {
+	parent, ok := v.valueScaledResource.(ParentWorkload)
+	if !ok {
+		return nil, nil
+	}
+
+	children, err := parent.GetChildren(ctx, clientsets)
+	if err != nil {
+		return nil, fmt.Errorf("get children from parent workload: %w", err)
+	}
+
+	return children, nil
+}
+
+// MustScaleChildren delegates to the wrapped resource when it supports MustScaleChildrenWorkload.
+func (v *valueScaledWorkload) MustScaleChildren() bool {
+	must, ok := v.valueScaledResource.(MustScaleChildrenWorkload)
+	return ok && must.MustScaleChildren()
+}
+
 // ScaleUp scales up the underlying valueScaledResource.
 func (v *valueScaledWorkload) ScaleUp(logger *slog.Logger) (scalingSummary, error) {
 	if logger == nil {
@@ -82,9 +103,15 @@ func (v *valueScaledWorkload) ScaleUp(logger *slog.Logger) (scalingSummary, erro
 }
 
 // ScaleDown scales down the underlying valueScaledResource.
-func (v *valueScaledWorkload) ScaleDown(_ values.Replicas, logger *slog.Logger) (scalingSummary, error) {
+func (v *valueScaledWorkload) ScaleDown(downscaleReplicas values.Replicas, logger *slog.Logger) (scalingSummary, error) {
 	if logger == nil {
 		logger = slog.Default()
+	}
+
+	if validator, ok := v.valueScaledResource.(downscaleReplicasValidator); ok {
+		if err := validator.validateDownscaleReplicas(downscaleReplicas); err != nil {
+			return scalingSummary{SavedResources: metrics.NewSavedResources(0, 0)}, err
+		}
 	}
 
 	currentState, targetScaleDownState, err := v.getValue()

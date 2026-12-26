@@ -48,6 +48,11 @@ func (m *MockClient) UpscaleWorkload(workload scalable.Workload, ctx context.Con
 	return args.Error(0)
 }
 
+func (m *MockClient) GetChildrenWorkloads(workload scalable.Workload, ctx context.Context) ([]scalable.Workload, error) {
+	args := m.Called(workload, ctx)
+	return args.Get(0).([]scalable.Workload), args.Error(1)
+}
+
 type MockWorkload struct {
 	scalable.Workload
 	mock.Mock
@@ -262,6 +267,57 @@ func TestScaleWorkloads_WaitsForAllWorkloads(t *testing.T) {
 	)
 
 	assert.Equal(t, int32(2), scaled.Load())
+}
+
+// An Elasticsearch needs its StatefulSets scaled too, but not if scaling it down was refused.
+func TestScanWorkload_RequiredChildren(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name         string
+		downscaleErr error
+		wantChildren int
+	}{
+		{name: "scaled down", downscaleErr: nil, wantChildren: 1},
+		{name: "refused", downscaleErr: assert.AnError, wantChildren: 0},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			ctx := t.Context()
+
+			workload, err := scalable.ParseWorkloadFromRawObject("elasticsearch", []byte(`{
+				"apiVersion": "elasticsearch.k8s.elastic.co/v1",
+				"kind": "Elasticsearch",
+				"metadata": {"name": "test", "namespace": "test-namespace", "annotations": {"downscaler/force-downtime": "true"}}
+			}`))
+			require.NoError(t, err)
+
+			mockClient := new(MockClient)
+			mockClient.On("DownscaleWorkload", values.AbsoluteReplicas(0), workload, ctx, mock.AnythingOfType("*slog.Logger")).
+				Return(metrics.NewSavedResources(0, 0), test.downscaleErr)
+			mockClient.On("GetChildrenWorkloads", workload, ctx).Return([]scalable.Workload{}, nil)
+
+			err = scanWorkload(
+				workload,
+				mockClient,
+				ctx,
+				values.GetDefaultScope(),
+				values.NewScope(),
+				values.NewScope(),
+				map[string]*values.NamespaceScope{"test-namespace": {Scope: values.NewScope()}},
+				&downscalePolicies{},
+				&metrics.NamespaceMetricsHolder{},
+				&runtimeConfiguration{},
+				workloadLogger(workload),
+			)
+
+			require.ErrorIs(t, err, test.downscaleErr)
+			mockClient.AssertNumberOfCalls(t, "GetChildrenWorkloads", test.wantChildren)
+		})
+	}
 }
 
 func TestScanWorkload_DisableWorkloadScope(t *testing.T) {

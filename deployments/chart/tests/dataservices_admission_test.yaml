@@ -1,0 +1,74 @@
+suite: data service admission rules
+templates:
+  - mutatingwebhookconfiguration.yaml
+  - validatingadmissionpolicy.yaml
+  - validatingadmissionpolicyremoval.yaml
+capabilities:
+  majorVersion: 1
+  minorVersion: 36
+set:
+  webhookController.enabled: true
+  annotationsCompliance.onWorkloads.enabled: true
+  includedResources: [rabbitmqclusters, elasticsearches, redis, redisreplications, redissentinels]
+tests:
+  - it: sends the data services to the webhook
+    template: mutatingwebhookconfiguration.yaml
+    documentIndex: 0
+    asserts:
+      - contains:
+          path: webhooks[0].rules
+          content: { apiGroups: [rabbitmq.com], apiVersions: ["*"], operations: [CREATE, UPDATE], resources: [rabbitmqclusters] }
+      - contains:
+          path: webhooks[0].rules
+          content: { apiGroups: [elasticsearch.k8s.elastic.co], apiVersions: ["*"], operations: [CREATE, UPDATE], resources: [elasticsearches] }
+      - contains:
+          path: webhooks[0].rules
+          content: { apiGroups: [redis.redis.opstreelabs.in], apiVersions: ["*"], operations: [CREATE, UPDATE], resources: [redis] }
+      - contains:
+          path: webhooks[0].rules
+          content: { apiGroups: [redis.redis.opstreelabs.in], apiVersions: ["*"], operations: [CREATE, UPDATE], resources: [redisreplications] }
+      - contains:
+          path: webhooks[0].rules
+          content: { apiGroups: [redis.redis.opstreelabs.in], apiVersions: ["*"], operations: [CREATE, UPDATE], resources: [redissentinels] }
+
+  - it: protects the annotations of the data services
+    template: validatingadmissionpolicy.yaml
+    documentIndex: 0
+    asserts:
+      - contains:
+          path: spec.matchConstraints.resourceRules
+          content: { apiGroups: [rabbitmq.com], apiVersions: ["*"], operations: [CREATE, UPDATE], resources: [rabbitmqclusters] }
+      - contains:
+          path: spec.matchConstraints.resourceRules
+          content: { apiGroups: [elasticsearch.k8s.elastic.co], apiVersions: ["*"], operations: [CREATE, UPDATE], resources: [elasticsearches] }
+      - contains:
+          path: spec.matchConstraints.resourceRules
+          content: { apiGroups: [redis.redis.opstreelabs.in], apiVersions: ["*"], operations: [CREATE, UPDATE], resources: [redis] }
+      - contains:
+          path: spec.matchConstraints.resourceRules
+          content: { apiGroups: [redis.redis.opstreelabs.in], apiVersions: ["*"], operations: [CREATE, UPDATE], resources: [redisreplications] }
+      - contains:
+          path: spec.matchConstraints.resourceRules
+          content: { apiGroups: [redis.redis.opstreelabs.in], apiVersions: ["*"], operations: [CREATE, UPDATE], resources: [redissentinels] }
+
+  - it: stops others from removing the annotations of the data services
+    template: validatingadmissionpolicyremoval.yaml
+    documentIndex: 0
+    set:
+      annotationsCompliance.onWorkloads.preventRemoval: true
+    asserts:
+      - contains:
+          path: spec.matchConstraints.resourceRules
+          content: { apiGroups: [rabbitmq.com], apiVersions: ["*"], operations: [UPDATE], resources: [rabbitmqclusters] }
+      - contains:
+          path: spec.matchConstraints.resourceRules
+          content: { apiGroups: [elasticsearch.k8s.elastic.co], apiVersions: ["*"], operations: [UPDATE], resources: [elasticsearches] }
+      - contains:
+          path: spec.matchConstraints.resourceRules
+          content: { apiGroups: [redis.redis.opstreelabs.in], apiVersions: ["*"], operations: [UPDATE], resources: [redis] }
+      - contains:
+          path: spec.matchConstraints.resourceRules
+          content: { apiGroups: [redis.redis.opstreelabs.in], apiVersions: ["*"], operations: [UPDATE], resources: [redisreplications] }
+      - contains:
+          path: spec.matchConstraints.resourceRules
+          content: { apiGroups: [redis.redis.opstreelabs.in], apiVersions: ["*"], operations: [UPDATE], resources: [redissentinels] }

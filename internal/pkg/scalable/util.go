@@ -30,6 +30,9 @@ const (
 	cnpgClusterKind             = "Cluster"
 	cronJobKind                 = "CronJob"
 	daemonSetKind               = "DaemonSet"
+	elasticsearchGroup          = "elasticsearch.k8s.elastic.co"
+	elasticsearchVersion        = "v1"
+	elasticsearchKind           = "Elasticsearch"
 	gatewayKind                 = "Gateway"
 	horizontalPodAutoscalerKind = "HorizontalPodAutoscaler"
 	ingressKind                 = "Ingress"
@@ -50,6 +53,14 @@ const (
 	podDisruptionBudgetKind     = "PodDisruptionBudget"
 	postgresqlKind              = "postgresql" // lowercase for postgresqlKind is intentional
 	prometheusKind              = "Prometheus"
+	rabbitmqGroup               = "rabbitmq.com"
+	rabbitmqVersion             = "v1beta1"
+	rabbitmqClusterKind         = "RabbitmqCluster"
+	redisGroup                  = "redis.redis.opstreelabs.in"
+	redisVersion                = "v1beta2"
+	redisKind                   = "Redis"
+	redisReplicationKind        = "RedisReplication"
+	redisSentinelKind           = "RedisSentinel"
 	rolloutKind                 = "Rollout"
 	scaledObjectKind            = "ScaledObject"
 	serviceKind                 = "Service"
@@ -352,6 +363,7 @@ func isSupportedOwnerKind(kind string) bool {
 		cronJobKind:                 {},
 		daemonSetKind:               {},
 		deploymentKind:              {},
+		elasticsearchKind:           {},
 		gatewayKind:                 {},
 		horizontalPodAutoscalerKind: {},
 		ingressKind:                 {},
@@ -365,6 +377,10 @@ func isSupportedOwnerKind(kind string) bool {
 		podDisruptionBudgetKind:     {},
 		postgresqlKind:              {},
 		prometheusKind:              {},
+		rabbitmqClusterKind:         {},
+		redisKind:                   {},
+		redisReplicationKind:        {},
+		redisSentinelKind:           {},
 		rolloutKind:                 {},
 		scaledObjectKind:            {},
 		serviceKind:                 {},
