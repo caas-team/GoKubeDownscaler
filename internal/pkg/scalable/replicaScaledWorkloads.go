@@ -94,6 +94,15 @@ func (r *replicaScaledWorkload) ScaleUp(logger *slog.Logger) (scalingSummary, er
 		return summary, fmt.Errorf("failed to convert original replicas to int32: %w", err)
 	}
 
+	if resolver, ok := r.replicaScaledResource.(upscaleReplicasResolver); ok {
+		originalReplicasInt32, err = resolver.getUpscaleReplicas(originalReplicasInt32, logger)
+		if err != nil {
+			return summary, fmt.Errorf("failed to get upscale replicas for workload: %w", err)
+		}
+
+		originalReplicas = values.AbsoluteReplicas(originalReplicasInt32)
+	}
+
 	err = r.setReplicas(originalReplicasInt32)
 	if err != nil {
 		return summary, fmt.Errorf("failed to set original replicas for workload: %w", err)

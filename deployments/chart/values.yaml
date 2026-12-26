@@ -41,6 +41,11 @@ includedResources:
 #  - mongodbcommunities
 #  - cnpgclusters
 #  - mariadbs
+#  - rabbitmqclusters
+#  - elasticsearches
+#  - redis
+#  - redisreplications
+#  - redissentinels
 #  - kustomizations
 #  - kafkaconnects
 #  - kafkamirrormaker2s

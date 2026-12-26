@@ -1,0 +1,278 @@
+# The HA profile (E2E_PROFILE=ha): three pods of every service that can have
+# them, trimmed so the whole test namespace fits in a laptop's Docker Desktop
+# (about 8 GB). Keep it in step with namespace.yaml, which has exactly one
+# pod of each.
+#
+# The affinity rules keep the copies of each service on different nodes, as in
+# production, so this needs three worker nodes. A pod waits rather than share.
+apiVersion: rabbitmq.com/v1beta1
+kind: RabbitmqCluster
+metadata:
+  name: rabbit
+spec:
+  replicas: 3
+  resources:
+    requests: { cpu: 100m, memory: 384Mi }
+    limits: { cpu: "1", memory: 512Mi }
+  affinity:
+    podAntiAffinity:
+      requiredDuringSchedulingIgnoredDuringExecution:
+        - topologyKey: kubernetes.io/hostname
+          labelSelector: { matchLabels: { app.kubernetes.io/name: rabbit } }
+---
+apiVersion: elasticsearch.k8s.elastic.co/v1
+kind: Elasticsearch
+metadata:
+  name: search
+  annotations:
+    # How long ECK waits for an answer from Elasticsearch. The default is 3 minutes, and
+    # it can spend them on a pod that a scale down just removed.
+    eck.k8s.elastic.co/es-client-timeout: 10s
+spec:
+  version: 9.4.3
+  nodeSets:
+    - name: default
+      count: 3
+      config:
+        node.store.allow_mmap: false
+      podTemplate:
+        spec:
+          affinity:
+            podAntiAffinity:
+              requiredDuringSchedulingIgnoredDuringExecution:
+                - topologyKey: kubernetes.io/hostname
+                  labelSelector:
+                    matchLabels:
+                      elasticsearch.k8s.elastic.co/cluster-name: search
+          # When every node stops at once, the last one can wait for a cluster that is already
+          # gone until this runs out. ECK's default is 180.
+          terminationGracePeriodSeconds: 60
+          containers:
+            - name: elasticsearch
+              env:
+                # ECK waits 50s before it stops a node, so clients can move away. There are none here.
+                - { name: PRE_STOP_ADDITIONAL_WAIT_SECONDS, value: "5" }
+              # Elasticsearch sizes its heap at half the container limit.
+              resources:
+                requests: { cpu: 100m, memory: 1Gi }
+                limits: { memory: 1Gi }
+---
+# A single Redis server, which always has one copy.
+apiVersion: redis.redis.opstreelabs.in/v1beta2
+kind: Redis
+metadata:
+  name: redis-standalone
+spec:
+  podSecurityContext: { runAsUser: 1000, fsGroup: 1000 }
+  kubernetesConfig:
+    image: quay.io/opstree/redis:v8.2.9
+    # The operator copies annotations to the pods, which restarts them. The tests
+    # set these on the service itself, so keep them off the pods.
+    ignoreAnnotations:
+      - downscaler/force-downtime
+      - downscaler/force-uptime
+      - downscaler/downscale-replicas
+      - downscaler/exclude
+    resources:
+      requests: { cpu: 50m, memory: 64Mi }
+  storage:
+    volumeClaimTemplate:
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources: { requests: { storage: 1Gi } }
+---
+apiVersion: redis.redis.opstreelabs.in/v1beta2
+kind: RedisReplication
+metadata:
+  name: redis-replication
+spec:
+  clusterSize: 3
+  affinity:
+    podAntiAffinity:
+      requiredDuringSchedulingIgnoredDuringExecution:
+        - topologyKey: kubernetes.io/hostname
+          labelSelector: { matchLabels: { app: redis-replication } }
+  podSecurityContext: { runAsUser: 1000, fsGroup: 1000 }
+  kubernetesConfig:
+    image: quay.io/opstree/redis:v8.2.9
+    # The operator copies annotations to the pods, which restarts them. The tests
+    # set these on the service itself, so keep them off the pods.
+    ignoreAnnotations:
+      - downscaler/force-downtime
+      - downscaler/force-uptime
+      - downscaler/downscale-replicas
+      - downscaler/exclude
+    resources:
+      requests: { cpu: 50m, memory: 64Mi }
+  storage:
+    volumeClaimTemplate:
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources: { requests: { storage: 1Gi } }
+---
+# Redis with Sentinel built in: one resource that owns two StatefulSets.
+apiVersion: redis.redis.opstreelabs.in/v1beta2
+kind: RedisReplication
+metadata:
+  name: redis-builtin
+spec:
+  clusterSize: 3
+  affinity:
+    podAntiAffinity:
+      requiredDuringSchedulingIgnoredDuringExecution:
+        - topologyKey: kubernetes.io/hostname
+          labelSelector: { matchLabels: { app: redis-builtin } }
+  podSecurityContext: { runAsUser: 1000, fsGroup: 1000 }
+  kubernetesConfig:
+    image: quay.io/opstree/redis:v8.2.9
+    # The operator copies annotations to the pods, which restarts them. The tests
+    # set these on the service itself, so keep them off the pods.
+    ignoreAnnotations:
+      - downscaler/force-downtime
+      - downscaler/force-uptime
+      - downscaler/downscale-replicas
+      - downscaler/exclude
+    resources:
+      requests: { cpu: 50m, memory: 64Mi }
+  storage:
+    volumeClaimTemplate:
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources: { requests: { storage: 1Gi } }
+  sentinel:
+    size: 3
+    affinity:
+      podAntiAffinity:
+        requiredDuringSchedulingIgnoredDuringExecution:
+          - topologyKey: kubernetes.io/hostname
+            labelSelector: { matchLabels: { app: redis-builtin-s } }
+    image: quay.io/opstree/redis-sentinel:v8.2.9
+    resources:
+      requests: { cpu: 50m, memory: 64Mi }
+---
+apiVersion: redis.redis.opstreelabs.in/v1beta2
+kind: RedisSentinel
+metadata:
+  name: redis-sentinel
+spec:
+  clusterSize: 3
+  affinity:
+    podAntiAffinity:
+      requiredDuringSchedulingIgnoredDuringExecution:
+        - topologyKey: kubernetes.io/hostname
+          labelSelector: { matchLabels: { app: redis-sentinel-sentinel } }
+  podSecurityContext: { runAsUser: 1000, fsGroup: 1000 }
+  redisSentinelConfig:
+    redisReplicationName: redis-replication
+  kubernetesConfig:
+    image: quay.io/opstree/redis-sentinel:v8.2.9
+    # The operator copies annotations to the pods, which restarts them. The tests
+    # set these on the service itself, so keep them off the pods.
+    ignoreAnnotations:
+      - downscaler/force-downtime
+      - downscaler/force-uptime
+      - downscaler/downscale-replicas
+      - downscaler/exclude
+    resources:
+      requests: { cpu: 50m, memory: 64Mi }
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: pg
+spec:
+  instances: 3
+  affinity: { podAntiAffinityType: required }
+  storage: { size: 1Gi }
+  resources:
+    requests: { cpu: 100m, memory: 256Mi }
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: mongo-admin-password
+type: Opaque
+stringData:
+  password: local-test-only
+---
+apiVersion: mongodbcommunity.mongodb.com/v1
+kind: MongoDBCommunity
+metadata:
+  name: mongo
+spec:
+  members: 3
+  type: ReplicaSet
+  version: "6.0.5"
+  # The operator asks for 400M per container by default; three members of
+  # two containers each would not fit.
+  statefulSet:
+    spec:
+      template:
+        spec:
+          affinity:
+            podAntiAffinity:
+              requiredDuringSchedulingIgnoredDuringExecution:
+                - topologyKey: kubernetes.io/hostname
+                  labelSelector: { matchLabels: { app: mongo-svc } }
+          containers:
+            - name: mongod
+              resources:
+                requests: { cpu: 50m, memory: 256M }
+                limits: { memory: 400M }
+            - name: mongodb-agent
+              resources:
+                requests: { cpu: 25m, memory: 96M }
+                limits: { memory: 256M }
+  security:
+    authentication:
+      modes: ["SCRAM"]
+  users:
+    - name: admin
+      db: admin
+      passwordSecretRef:
+        name: mongo-admin-password
+      roles:
+        - { name: clusterAdmin, db: admin }
+        - { name: userAdminAnyDatabase, db: admin }
+        # The e2e data check writes a marker document here.
+        - { name: readWrite, db: e2e }
+      scramCredentialsSecretName: mongo-admin-scram
+---
+# A plain Deployment, to show plain workloads scale alongside the operators
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+spec:
+  replicas: 3
+  selector: { matchLabels: { app: web } }
+  template:
+    metadata: { labels: { app: web } }
+    spec:
+      affinity:
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - topologyKey: kubernetes.io/hostname
+              labelSelector: { matchLabels: { app: web } }
+      containers:
+        - name: web
+          image: nginx:1.29
+          resources: { requests: { cpu: 10m, memory: 16Mi } }
+---
+# Excluded with downscaler/exclude, so it must stay up during a downscale
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web-excluded
+  annotations:
+    downscaler/exclude: "true"
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: web-excluded } }
+  template:
+    metadata: { labels: { app: web-excluded } }
+    spec:
+      containers:
+        - name: web
+          image: nginx:1.29
+          resources: { requests: { cpu: 10m, memory: 16Mi } }

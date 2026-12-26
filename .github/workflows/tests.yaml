@@ -1,0 +1,77 @@
+name: Unit and chart tests
+
+# The pre-commit checks run the unit tests too, but keep no results. This runs
+# them again to show a report, along with the Helm chart tests.
+
+on:
+  workflow_dispatch:
+  pull_request:
+    types: [opened, synchronize, reopened]
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    name: unit and chart tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Setup Go environment
+        uses: actions/setup-go@v7.1.0
+        with:
+          go-version-file: "go.mod"
+
+      - name: Set up Helm
+        uses: azure/setup-helm@v5
+
+      # Helm 4 can't verify plugins that it installs from a git repository.
+      - name: Install helm-unittest
+        run: helm plugin install https://github.com/helm-unittest/helm-unittest.git --version v1.3.0 --verify=false
+
+      - name: Run unit tests
+        run: make test
+
+      - name: Run chart tests
+        if: ${{ !cancelled() }}
+        run: make test-chart
+
+      # Lists every test on the run's summary page. The steps above already fail
+      # the job when a test does.
+      - name: Show unit test results
+        if: ${{ !cancelled() }}
+        uses: dorny/test-reporter@v3
+        with:
+          name: Unit tests
+          path: reports/unit.xml
+          reporter: java-junit
+          fail-on-error: false
+          fail-on-empty: false
+
+      - name: Show chart test results
+        if: ${{ !cancelled() }}
+        uses: dorny/test-reporter@v3
+        with:
+          name: Helm chart tests
+          path: reports/chart.xml
+          reporter: java-junit
+          fail-on-error: false
+          fail-on-empty: false
+
+      - name: Make the report page
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        run: make report-page
+
+      - name: Upload the report page
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-report-unit-and-chart
+          path: allure-report/index.html
+          if-no-files-found: ignore
+          retention-days: 14

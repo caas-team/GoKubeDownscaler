@@ -1,0 +1,189 @@
+# The single profile (E2E_PROFILE=single): exactly one pod of every service. The
+# tests stop if a service has more. Three pods of each belong in namespace-ha.yaml.
+apiVersion: rabbitmq.com/v1beta1
+kind: RabbitmqCluster
+metadata:
+  name: rabbit
+spec:
+  replicas: 1
+  resources:
+    requests: { cpu: 100m, memory: 512Mi }
+    limits: { cpu: "1", memory: 1Gi }
+---
+apiVersion: elasticsearch.k8s.elastic.co/v1
+kind: Elasticsearch
+metadata:
+  name: search
+  annotations:
+    # How long ECK waits for an answer from Elasticsearch. The default is 3 minutes, and
+    # it can spend them on a pod that a scale down just removed.
+    eck.k8s.elastic.co/es-client-timeout: 10s
+spec:
+  version: 9.4.3
+  nodeSets:
+    - name: default
+      count: 1
+      config:
+        node.store.allow_mmap: false
+      podTemplate:
+        spec:
+          # When every node stops at once, the last one can wait for a cluster that is already
+          # gone until this runs out. ECK's default is 180.
+          terminationGracePeriodSeconds: 60
+          containers:
+            - name: elasticsearch
+              env:
+                # ECK waits 50s before it stops a node, so clients can move away. There are none here.
+                - { name: PRE_STOP_ADDITIONAL_WAIT_SECONDS, value: "5" }
+              resources:
+                requests: { cpu: 250m, memory: 1Gi }
+                limits: { memory: 1Gi }
+---
+# A single Redis server.
+apiVersion: redis.redis.opstreelabs.in/v1beta2
+kind: Redis
+metadata:
+  name: redis-standalone
+spec:
+  podSecurityContext: { runAsUser: 1000, fsGroup: 1000 }
+  kubernetesConfig:
+    image: quay.io/opstree/redis:v8.2.9
+    # The operator copies annotations to the pods, which restarts them. The tests
+    # set these on the service itself, so keep them off the pods.
+    ignoreAnnotations:
+      - downscaler/force-downtime
+      - downscaler/force-uptime
+      - downscaler/downscale-replicas
+      - downscaler/exclude
+    resources:
+      requests: { cpu: 50m, memory: 64Mi }
+  storage:
+    volumeClaimTemplate:
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources: { requests: { storage: 1Gi } }
+---
+apiVersion: redis.redis.opstreelabs.in/v1beta2
+kind: RedisSentinel
+metadata:
+  name: redis-sentinel
+spec:
+  clusterSize: 1
+  podSecurityContext: { runAsUser: 1000, fsGroup: 1000 }
+  redisSentinelConfig:
+    redisReplicationName: redis-replication
+    quorum: "1" # how many Sentinels must agree; the default of 2 needs more than one
+    # With one Redis there is no failover, so Sentinel has to find it again by
+    # name when it restarts with a new address. The operator also copies this to
+    # the Redis pods, so create the RedisSentinel first, or they restart.
+    resolveHostnames: "yes"
+  kubernetesConfig:
+    image: quay.io/opstree/redis-sentinel:v8.2.9
+    # The operator copies annotations to the pods, which restarts them. The tests
+    # set these on the service itself, so keep them off the pods.
+    ignoreAnnotations:
+      - downscaler/force-downtime
+      - downscaler/force-uptime
+      - downscaler/downscale-replicas
+      - downscaler/exclude
+    resources:
+      requests: { cpu: 50m, memory: 64Mi }
+---
+apiVersion: redis.redis.opstreelabs.in/v1beta2
+kind: RedisReplication
+metadata:
+  name: redis-replication
+spec:
+  clusterSize: 1
+  podSecurityContext: { runAsUser: 1000, fsGroup: 1000 }
+  kubernetesConfig:
+    image: quay.io/opstree/redis:v8.2.9
+    # The operator copies annotations to the pods, which restarts them. The tests
+    # set these on the service itself, so keep them off the pods.
+    ignoreAnnotations:
+      - downscaler/force-downtime
+      - downscaler/force-uptime
+      - downscaler/downscale-replicas
+      - downscaler/exclude
+    resources:
+      requests: { cpu: 50m, memory: 64Mi }
+  storage:
+    volumeClaimTemplate:
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources: { requests: { storage: 1Gi } }
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: pg
+spec:
+  instances: 1
+  storage: { size: 1Gi }
+  resources:
+    requests: { cpu: 100m, memory: 256Mi }
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: mongo-admin-password
+type: Opaque
+stringData:
+  password: local-test-only
+---
+apiVersion: mongodbcommunity.mongodb.com/v1
+kind: MongoDBCommunity
+metadata:
+  name: mongo
+spec:
+  members: 1
+  type: ReplicaSet
+  version: "6.0.5"
+  security:
+    authentication:
+      modes: ["SCRAM"]
+  users:
+    - name: admin
+      db: admin
+      passwordSecretRef:
+        name: mongo-admin-password
+      roles:
+        - { name: clusterAdmin, db: admin }
+        - { name: userAdminAnyDatabase, db: admin }
+        # The e2e data check writes a marker document here.
+        - { name: readWrite, db: e2e }
+      scramCredentialsSecretName: mongo-admin-scram
+---
+# A plain Deployment, to show plain workloads scale alongside the operators
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: web } }
+  template:
+    metadata: { labels: { app: web } }
+    spec:
+      containers:
+        - name: web
+          image: nginx:1.29
+          resources: { requests: { cpu: 10m, memory: 16Mi } }
+---
+# Excluded with downscaler/exclude, so it must stay up during a downscale
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web-excluded
+  annotations:
+    downscaler/exclude: "true"
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: web-excluded } }
+  template:
+    metadata: { labels: { app: web-excluded } }
+    spec:
+      containers:
+        - name: web
+          image: nginx:1.29
+          resources: { requests: { cpu: 10m, memory: 16Mi } }

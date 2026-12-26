@@ -464,6 +464,56 @@ Create defined permissions for roles
     - list
     - update
 {{- end }}
+{{- if eq $resource "rabbitmqclusters" }}
+- apiGroups:
+    - rabbitmq.com
+  resources:
+    - rabbitmqclusters
+  verbs:
+    - get
+    - list
+    - update
+{{- end }}
+{{- if eq $resource "elasticsearches" }}
+- apiGroups:
+    - elasticsearch.k8s.elastic.co
+  resources:
+    - elasticsearches
+  verbs:
+    - get
+    - list
+    - update
+{{- end }}
+{{- if eq $resource "redis" }}
+- apiGroups:
+    - redis.redis.opstreelabs.in
+  resources:
+    - redis
+  verbs:
+    - get
+    - list
+    - update
+{{- end }}
+{{- if eq $resource "redisreplications" }}
+- apiGroups:
+    - redis.redis.opstreelabs.in
+  resources:
+    - redisreplications
+  verbs:
+    - get
+    - list
+    - update
+{{- end }}
+{{- if eq $resource "redissentinels" }}
+- apiGroups:
+    - redis.redis.opstreelabs.in
+  resources:
+    - redissentinels
+  verbs:
+    - get
+    - list
+    - update
+{{- end }}
 {{- if eq $resource "kustomizations" }}
 - apiGroups:
     - kustomize.toolkit.fluxcd.io
@@ -571,7 +621,7 @@ Create defined permissions for roles
     - update
 {{- end }}
 {{- end }}
-{{- if and (or (has "mongodbcommunities" .Values.includedResources) (has "mariadbs" .Values.includedResources)) (not (has "statefulsets" .Values.includedResources)) }}
+{{- if and (or (has "mongodbcommunities" .Values.includedResources) (has "mariadbs" .Values.includedResources) (has "elasticsearches" .Values.includedResources) (has "redis" .Values.includedResources) (has "redisreplications" .Values.includedResources) (has "redissentinels" .Values.includedResources)) (not (has "statefulsets" .Values.includedResources)) }}
 - apiGroups:
     - apps
   resources:
@@ -798,6 +848,61 @@ Create webhook resources
     - "UPDATE"
   resources:
     - mariadbs
+{{ end -}}
+{{ if eq $resource "rabbitmqclusters" -}}
+- apiGroups:
+    - rabbitmq.com
+  apiVersions:
+    - "*"
+  operations:
+    - "CREATE"
+    - "UPDATE"
+  resources:
+    - rabbitmqclusters
+{{ end -}}
+{{ if eq $resource "elasticsearches" -}}
+- apiGroups:
+    - elasticsearch.k8s.elastic.co
+  apiVersions:
+    - "*"
+  operations:
+    - "CREATE"
+    - "UPDATE"
+  resources:
+    - elasticsearches
+{{ end -}}
+{{ if eq $resource "redis" -}}
+- apiGroups:
+    - redis.redis.opstreelabs.in
+  apiVersions:
+    - "*"
+  operations:
+    - "CREATE"
+    - "UPDATE"
+  resources:
+    - redis
+{{ end -}}
+{{ if eq $resource "redisreplications" -}}
+- apiGroups:
+    - redis.redis.opstreelabs.in
+  apiVersions:
+    - "*"
+  operations:
+    - "CREATE"
+    - "UPDATE"
+  resources:
+    - redisreplications
+{{ end -}}
+{{ if eq $resource "redissentinels" -}}
+- apiGroups:
+    - redis.redis.opstreelabs.in
+  apiVersions:
+    - "*"
+  operations:
+    - "CREATE"
+    - "UPDATE"
+  resources:
+    - redissentinels
 {{ end -}}
 {{ if eq $resource "kustomizations" -}}
 - apiGroups:
@@ -1200,6 +1305,71 @@ resources include in annotationsCompliance
     - "UPDATE"
   resources:
     - mariadbs
+{{ end -}}
+{{ if eq $resource "rabbitmqclusters" -}}
+- apiGroups:
+    - rabbitmq.com
+  apiVersions:
+    - "*"
+  operations:
+  {{- if $createUpdate }}
+    - "CREATE"
+  {{- end }}
+    - "UPDATE"
+  resources:
+    - rabbitmqclusters
+{{ end -}}
+{{ if eq $resource "elasticsearches" -}}
+- apiGroups:
+    - elasticsearch.k8s.elastic.co
+  apiVersions:
+    - "*"
+  operations:
+  {{- if $createUpdate }}
+    - "CREATE"
+  {{- end }}
+    - "UPDATE"
+  resources:
+    - elasticsearches
+{{ end -}}
+{{ if eq $resource "redis" -}}
+- apiGroups:
+    - redis.redis.opstreelabs.in
+  apiVersions:
+    - "*"
+  operations:
+  {{- if $createUpdate }}
+    - "CREATE"
+  {{- end }}
+    - "UPDATE"
+  resources:
+    - redis
+{{ end -}}
+{{ if eq $resource "redisreplications" -}}
+- apiGroups:
+    - redis.redis.opstreelabs.in
+  apiVersions:
+    - "*"
+  operations:
+  {{- if $createUpdate }}
+    - "CREATE"
+  {{- end }}
+    - "UPDATE"
+  resources:
+    - redisreplications
+{{ end -}}
+{{ if eq $resource "redissentinels" -}}
+- apiGroups:
+    - redis.redis.opstreelabs.in
+  apiVersions:
+    - "*"
+  operations:
+  {{- if $createUpdate }}
+    - "CREATE"
+  {{- end }}
+    - "UPDATE"
+  resources:
+    - redissentinels
 {{ end -}}
 {{ if eq $resource "kustomizations" -}}
 - apiGroups:
