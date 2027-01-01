@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"slices"
 
 	"github.com/caas-team/gokubedownscaler/internal/api/kubernetes"
 	"github.com/caas-team/gokubedownscaler/internal/pkg/policy"
@@ -49,7 +50,9 @@ func loadDownscalePolicies(
 			namespaceLabels = namespaceScope.Labels
 		}
 
-		if config.ExcludeNamespaces.IsExcluded(namespace, namespaceLabels) {
+		// a namespace that is explicitly included is never excluded
+		if !slices.Contains(config.IncludeNamespaces, namespace) &&
+			config.ExcludeNamespaces.IsExcluded(namespace, namespaceLabels) {
 			continue
 		}
 

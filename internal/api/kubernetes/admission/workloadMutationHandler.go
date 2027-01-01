@@ -291,9 +291,15 @@ func (v *WorkloadMutationHandler) evaluateWorkloadMutation(
 		return v.failureReview(review, workload, metricsEnabled, "failed to get namespace scope from annotations", err, logger), err
 	}
 
+	var includeNamespaces []string
+	if v.includeNamespaces != nil {
+		includeNamespaces = *v.includeNamespaces
+	}
+
 	workloads := scalable.FilterExcluded(
 		[]scalable.Workload{workload},
 		*v.includeLabels,
+		includeNamespaces,
 		*v.excludeNamespaces,
 		*v.excludeWorkloads,
 		nil,

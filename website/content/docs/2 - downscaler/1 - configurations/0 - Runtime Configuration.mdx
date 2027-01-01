@@ -76,6 +76,7 @@ Here is a list of all the available runtime configurations for the Downscaler.
 
 - Type: [String List](ref:docs-string-list) (list of namespace names)
 - Description: Sets the namespaces the Downscaler will scan over (restricts the 'cluster-wide' scopes to specific namespaces).
+  A namespace explicitly listed here always takes precedence over `--exclude-namespaces` and `--exclude-namespaces-selector`.
 - Default: All Namespaces
 - Where to set: [CLI Scope](ref:docs-cli-scope#runtime-configuration)
 
@@ -92,6 +93,7 @@ Here is a list of all the available runtime configurations for the Downscaler.
 
 - Type: [Regex List](ref:docs-regex-list) (list of regex patterns matching namespace names)
 - Description: Makes the downscaler exclude workloads within matching namespaces (restricts the 'cluster-wide' scopes to exclude specific namespaces).
+  Namespaces explicitly included via `--namespace` are never excluded.
 - Default: `kube-system`, `kube-downscaler`
 - Where to set: [CLI Scope](ref:docs-cli-scope#runtime-configuration), [ENV Scope](ref:docs-env-scope)
 

@@ -61,10 +61,12 @@ const (
 // FilterScopeCandidates returns the workloads whose namespace scope is needed by FilterExcluded.
 // Workloads not matching includeLabels or whose namespace is excluded by name are dropped,
 // so their namespaces are never fetched. Namespace label selectors are not applied here,
-// as they require the namespace scope itself.
+// as they require the namespace scope itself. Explicitly included namespaces always take
+// precedence over excluded namespaces.
 func FilterScopeCandidates(
 	workloads []Workload,
 	includeLabels util.RegexList,
+	includeNamespaces []string,
 	excludedNamespaces util.ExcludeNamespaceFilter,
 ) []Workload {
 	candidates := make([]Workload, 0, len(workloads))
@@ -74,7 +76,8 @@ func FilterScopeCandidates(
 			continue
 		}
 
-		if excludedNamespaces.Namespaces.CheckMatchesAny(workload.GetNamespace()) {
+		if !slices.Contains(includeNamespaces, workload.GetNamespace()) &&
+			excludedNamespaces.Namespaces.CheckMatchesAny(workload.GetNamespace()) {
 			continue
 		}
 
@@ -85,9 +88,11 @@ func FilterScopeCandidates(
 }
 
 // FilterExcluded filters the workloads to match the includeLabels, excludedNamespaces and excludedWorkloads.
+// Explicitly included namespaces always take precedence over excluded namespaces.
 func FilterExcluded(
 	workloads []Workload,
 	includeLabels util.RegexList,
+	includeNamespaces []string,
 	excludedNamespaces util.ExcludeNamespaceFilter,
 	excludedWorkloads util.ExcludeWorkloadFilter,
 	currentNamespaceToMetrics map[string]*metrics.NamespaceMetricsHolder,
@@ -127,7 +132,7 @@ func FilterExcluded(
 			continue
 		}
 
-		if isNamespaceExcluded(workload, namespaceScopes, excludedNamespaces) {
+		if isNamespaceExcluded(workload, includeNamespaces, namespaceScopes, excludedNamespaces) {
 			workloadLogger.With("decisionScope", filterDecisionScope).Debug(
 				"the workloads namespace is excluded, excluding it from being scanned",
 			)
@@ -315,17 +320,24 @@ func isMatchingLabels(workload Workload, includeLabels util.RegexList) bool {
 }
 
 // isNamespaceExcluded checks if the workloads namespace is excluded.
+// A namespace that is explicitly included is never excluded.
 func isNamespaceExcluded(
 	workload Workload,
+	includeNamespaces []string,
 	namespaceScopes map[string]*values.NamespaceScope,
 	excludedNamespaces util.ExcludeNamespaceFilter,
 ) bool {
+	namespace := workload.GetNamespace()
+	if slices.Contains(includeNamespaces, namespace) {
+		return false
+	}
+
 	var namespaceLabels map[string]string
-	if namespaceScope := namespaceScopes[workload.GetNamespace()]; namespaceScope != nil {
+	if namespaceScope := namespaceScopes[namespace]; namespaceScope != nil {
 		namespaceLabels = namespaceScope.Labels
 	}
 
-	return excludedNamespaces.IsExcluded(workload.GetNamespace(), namespaceLabels)
+	return excludedNamespaces.IsExcluded(namespace, namespaceLabels)
 }
 
 // isWorkloadExcluded checks if the workloads name or labels are excluded.

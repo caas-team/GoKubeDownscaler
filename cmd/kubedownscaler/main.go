@@ -204,7 +204,12 @@ func startScanning(
 			return fmt.Errorf("failed to get workloads: %w", err)
 		}
 
-		scopeCandidates := scalable.FilterScopeCandidates(workloads, config.IncludeLabels, config.ExcludeNamespaces)
+		scopeCandidates := scalable.FilterScopeCandidates(
+			workloads,
+			config.IncludeLabels,
+			config.IncludeNamespaces,
+			config.ExcludeNamespaces,
+		)
 
 		namespaceScopes, errs := client.GetNamespacesScopes(scopeCandidates, ctx)
 		if len(errs) > 0 {
@@ -214,6 +219,7 @@ func startScanning(
 		workloads = scalable.FilterExcluded(
 			workloads,
 			config.IncludeLabels,
+			config.IncludeNamespaces,
 			config.ExcludeNamespaces,
 			config.ExcludeWorkloads,
 			currentNamespaceToMetrics,
